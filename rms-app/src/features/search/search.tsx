@@ -4,10 +4,9 @@ import { Search, ArrowUpRight } from "lucide-react";
 import { searchProducts } from "../products/product-selectors";
 import { Link } from "../../routing/link";
 import { productPath } from "../../routing/navigation";
-import { useMoney } from "../currency/currency.context";
 import { pieceColour } from "../products/colour";
+import { PriceTag } from "../sale/price-tag";
 export function SearchPanel() {
-  const money = useMoney();
   const [query, setQuery] = useState("");
   const results = searchProducts(query);
   return (
@@ -35,7 +34,7 @@ export function SearchPanel() {
             <div>
               <h3>{p.name}</h3>
               {colour && <p>{colour.name}</p>}
-              <span>{money(p.price)}</span>
+              <span><PriceTag price={p.price} productId={p.id} /></span>
             </div>
             <ArrowUpRight size={16} />
           </Link>

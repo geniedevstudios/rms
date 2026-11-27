@@ -4,12 +4,11 @@ import { useDialogs } from "../../../components/dialogs/dialogs.context";
 import { Link } from "../../../routing/link";
 import { piecePath } from "../../../routing/navigation";
 import { ArrowUpRight } from "lucide-react";
-import { useMoney } from "../../currency/currency.context";
 import { HoverImage } from "../../../components/hover-image/hover-image";
 import { pieceColour } from "../colour";
+import { PriceTag } from "../../sale/price-tag";
 export function ProductCard({ product }: { product: Product }) {
   const { openDialog } = useDialogs();
-  const money = useMoney();
   const colour = pieceColour(product);
   return (
     <article className="product-card">
@@ -40,7 +39,7 @@ export function ProductCard({ product }: { product: Product }) {
         <div>
           <Link to={piecePath(product)}>{product.name}</Link>
         </div>
-        <p>{money(product.price)}</p>
+        <p><PriceTag price={product.price} productId={product.id} /></p>
       </div>
     </article>
   );

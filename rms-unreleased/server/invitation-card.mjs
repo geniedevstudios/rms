@@ -20,7 +20,7 @@ export const finishes = {
   },
 };
 
-export function accessCard({ name, tone }) {
+export function accessCard({ name, tone, code = "" }) {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;background-color:${tone.background};background-image:${tone.gradient};border:1px solid ${tone.border};border-radius:18px;color:${tone.color};">
     <tr><td class="card-padding" style="padding:30px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;color:${tone.color};">
@@ -40,7 +40,8 @@ export function accessCard({ name, tone }) {
         <tr>
           <td class="card-access" style="padding-top:17px;font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:2px;">PRIVATE ACCESS</td>
           <td align="right" class="card-access" style="padding-top:17px;font-family:Arial,Helvetica,sans-serif;font-size:9px;letter-spacing:2px;">RMS / 001</td>
-        </tr>
+        </tr>${code ? `
+        <tr><td colspan="2" class="card-access" style="padding-top:14px;font-family:'Courier New',Courier,monospace;font-size:13px;letter-spacing:2px;">${code}</td></tr>` : ""}
         <tr>
           <td class="card-bottom" valign="bottom" style="padding-top:40px;">
             <div style="font-family:Arial,Helvetica,sans-serif;font-size:6px;letter-spacing:2px;">RESERVED FOR</div>

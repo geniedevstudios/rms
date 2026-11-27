@@ -498,6 +498,14 @@ export function createContentStore(directory, { sync = null, remote = null } = {
   }
   return {
     read,
+    /** Just the published catalogue, for checkout and quotes. Avoids downloading drafts and the media library. */
+    async readPublishedState() {
+      const state = remote ? await remote.loadPublished() : await read();
+      return {
+        published: state?.published ?? seed,
+        publishedRevision: state?.publishedRevision ?? 0,
+      };
+    },
     async readPublished() {
       const state = remote ? await remote.loadPublished() : await read();
       return {

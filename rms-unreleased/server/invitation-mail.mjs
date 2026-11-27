@@ -41,8 +41,21 @@ function escapeHtml(value) {
   );
 }
 
-export function invitationMessage({ name, reference, finish = "obsidian" }) {
+const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Accra" });
+// "10–13 December 2026" for a window inside one month, otherwise both dates in full.
+export function offerDates({ validFrom, validUntil }) {
+  const start = new Date(validFrom);
+  const end = new Date(validUntil);
+  const [a, b] = [dayFormat.formatToParts(start), dayFormat.formatToParts(end)].map((parts) => Object.fromEntries(parts.map((p) => [p.type, p.value])));
+  if (a.month === b.month && a.year === b.year) return `${a.day}–${b.day} ${b.month} ${b.year}`;
+  return `${dayFormat.format(start)} – ${dayFormat.format(end)}`;
+}
+
+export function invitationMessage({ name, reference, finish = "obsidian", offer = null }) {
   const tone = finishes[finish] || finishes.obsidian;
+  const offerLine = offer
+    ? `You're one of our first 25 new members. Use your personal code ${offer.code} for ${offer.percent}% off at checkout, ${offerDates(offer)}. One use, just for you.`
+    : "";
   const safeName = escapeHtml(name.toUpperCase());
   const safeReference = escapeHtml(reference);
   const year = new Date().getFullYear();
@@ -53,6 +66,7 @@ export function invitationMessage({ name, reference, finish = "obsidian" }) {
     `Reference ${reference}.`,
     "",
     "This confirms your place. We'll let you know when RIVERMINDSTYLE is live.",
+    ...(offer ? ["", offerLine] : []),
     "",
     `Website: ${site}`,
     `Instagram: ${instagram}`,
@@ -104,11 +118,16 @@ export function invitationMessage({ name, reference, finish = "obsidian" }) {
               <tr>
                 <td class="gutter" width="28" style="width:28px;">&nbsp;</td>
                 <td class="panel-padding" bgcolor="#ffffff" style="padding:0 32px 40px;">
-                  ${accessCard({ name: safeName, tone })}
+                  ${accessCard({ name: safeName, tone, code: offer ? escapeHtml(offer.code) : "" })}
                   <p style="margin:20px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:9px;line-height:1.6;letter-spacing:2px;text-align:center;color:#88847a;">${tone.label.toUpperCase()} EDITION &nbsp; / &nbsp; ${safeReference}</p>
                   <p style="margin:30px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:9px;font-weight:bold;letter-spacing:3px;text-align:center;color:#555149;">THE INNER CIRCLE</p>
                   <h1 class="headline" style="margin:12px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:34px;font-weight:normal;line-height:1.15;letter-spacing:-1px;color:#24231f;text-align:center;">Your place is reserved.</h1>
-                  <p style="margin:18px auto 0;max-width:330px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.7;color:#77746d;text-align:center;">This confirms your place. We'll let you know when RIVERMINDSTYLE is live.</p>
+                  <p style="margin:18px auto 0;max-width:330px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.7;color:#77746d;text-align:center;">This confirms your place. We'll let you know when RIVERMINDSTYLE is live.</p>${offer ? `
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;border-top:1px solid #dedbd5;border-bottom:1px solid #dedbd5;"><tr><td align="center" style="padding:22px 8px;">
+                    <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:9px;font-weight:bold;letter-spacing:3px;color:#555149;">FIRST 25 &nbsp;/&nbsp; ${offer.percent}% OFF</p>
+                    <p style="margin:12px 0 0;font-family:'Courier New',Courier,monospace;font-size:22px;letter-spacing:3px;color:#24231f;">${escapeHtml(offer.code)}</p>
+                    <p style="margin:12px auto 0;max-width:330px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.7;color:#77746d;">You're one of our first 25 new members. Enter this code at checkout for ${offer.percent}% off, ${escapeHtml(offerDates(offer))}. One use, just for you.</p>
+                  </td></tr></table>` : ""}
                   <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:26px auto 0;"><tr><td align="center" bgcolor="#252620" style="background:#252620;">
                     <a href="${site}" style="display:inline-block;padding:16px 42px;border:1px solid #252620;color:#ffffff;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:2px;">VISIT SITE</a>
                   </td></tr></table>
@@ -127,7 +146,7 @@ export function invitationMessage({ name, reference, finish = "obsidian" }) {
   </body>
 </html>`;
   return {
-    subject: "Your RIVERMINDSTYLE invitation",
+    subject: offer ? `Your RIVERMINDSTYLE invitation and ${offer.percent}% code` : "Your RIVERMINDSTYLE invitation",
     text,
     html,
   };
@@ -150,8 +169,9 @@ export async function sendInvitation({
   name,
   reference,
   finish,
+  offer = null,
 }) {
-  const message = invitationMessage({ name, reference, finish });
+  const message = invitationMessage({ name, reference, finish, offer });
   const attachments = await Promise.all(
     inlineAssets.map(async (asset) => ({
       filename: asset.filename,

@@ -27,7 +27,7 @@ export function NotificationStatus() {
         });
     };
     load();
-    const timer = setInterval(load, 30000);
+    const timer = setInterval(() => { if (!document.hidden) load(); }, 30000);
     return () => {
       stop = true;
       clearInterval(timer);

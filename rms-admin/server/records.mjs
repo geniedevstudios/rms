@@ -80,6 +80,19 @@ function timestamp(value) {
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString();
 }
 
+// Image attachments are rebuilt when a message is sent, and sent messages are never read again,
+// so neither is stored or downloaded on every worker pass.
+function slimJob(job) {
+  if (!job.message) return job;
+  if (job.state === "sent") {
+    const { message, ...rest } = job;
+    return rest;
+  }
+  if (!job.message.attachments) return job;
+  const { attachments, ...message } = job.message;
+  return { ...job, message };
+}
+
 function jobRow(job) {
   return {
     id: job.id,
@@ -88,7 +101,7 @@ function jobRow(job) {
     state: job.state,
     email: job.email || null,
     token: job.token || null,
-    payload: job,
+    payload: slimJob(job),
     updated_at: new Date().toISOString(),
   };
 }
@@ -240,7 +253,55 @@ export function createRecords(client) {
         }
       },
     },
+    offers: {
+      /** A personal waitlist code with its campaign window, or null if it doesn't exist. */
+      async find(code) {
+        const { data, error } = await client
+          .from("offer_codes")
+          .select("code, email, redeemed_at, offer_campaigns(percent, valid_from, valid_until)")
+          .eq("code", code)
+          .maybeSingle();
+        if (error) throw unavailable(error);
+        if (!data) return null;
+        const campaign = data.offer_campaigns || {};
+        return {
+          code: data.code,
+          email: data.email,
+          redeemedAt: data.redeemed_at ? Date.parse(data.redeemed_at) : null,
+          percent: campaign.percent,
+          validFrom: Date.parse(campaign.valid_from),
+          validUntil: Date.parse(campaign.valid_until),
+        };
+      },
+      /** Marks a code used by a paid order. Returns false if another order already used it. */
+      async redeem(code, orderId) {
+        const { data, error } = await client
+          .from("offer_codes")
+          .update({ redeemed_at: new Date().toISOString(), redeemed_order: orderId })
+          .eq("code", code)
+          .is("redeemed_at", null)
+          .select("code");
+        if (error) throw unavailable(error);
+        if ((data || []).length > 0) return true;
+        // Both order paths may record the same payment; that order already holds the code.
+        const { data: row, error: readError } = await client
+          .from("offer_codes")
+          .select("redeemed_order")
+          .eq("code", code)
+          .maybeSingle();
+        if (readError) throw unavailable(readError);
+        return row?.redeemed_order === orderId;
+      },
+    },
     mail: {
+      /** Job counts by state, without downloading message payloads. */
+      async counts() {
+        const { data, error } = await client.from("mail_jobs").select("state");
+        if (error) throw unavailable(error);
+        const counts = { pending: 0, review: 0, sent: 0 };
+        for (const row of data || []) if (row.state in counts) counts[row.state]++;
+        return counts;
+      },
       async load() {
         const jobs = await client.from("mail_jobs").select("payload");
         const checkouts = await client.from("checkouts").select("document");

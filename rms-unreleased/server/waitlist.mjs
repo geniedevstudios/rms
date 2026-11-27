@@ -65,6 +65,31 @@ export function createWaitlistStore(file) {
     return operation;
   };
 }
+async function errorCode(response) {
+  try {
+    return (await response.json()).code || "";
+  } catch {
+    return "";
+  }
+}
+function unavailable(code) {
+  const error = new Error(
+    code === "PGRST205"
+      ? "The invitation list isn't ready yet. Please try again shortly."
+      : "Your invitation couldn’t be saved right now. Please try again shortly.",
+  );
+  error.status = 503;
+  return error;
+}
+// Only a code with the expected shape and dates is ever emailed.
+function readOffer(offer) {
+  if (!offer || typeof offer.code !== "string" || !/^RMS25-[A-Z0-9]{10}$/.test(offer.code)) return null;
+  const percent = Number(offer.percent);
+  const validFrom = Date.parse(offer.validFrom);
+  const validUntil = Date.parse(offer.validUntil);
+  if (!Number.isInteger(percent) || !Number.isFinite(validFrom) || !Number.isFinite(validUntil)) return null;
+  return { code: offer.code, percent, validFrom: new Date(validFrom).toISOString(), validUntil: new Date(validUntil).toISOString() };
+}
 export function createSupabaseWaitlist({
   url,
   apiKey,
@@ -72,41 +97,51 @@ export function createSupabaseWaitlist({
   from,
   fetchImpl = fetch,
 }) {
-  return async function reserve(entry) {
-    const reference = `RMS-${randomUUID().slice(0, 8).toUpperCase()}`;
+  const headers = { apikey: apiKey, "Content-Type": "application/json" };
+  const row = (entry, reference) => ({
+    name: entry.name,
+    email: entry.email,
+    reference,
+    finish: entry.finish,
+    consent: "RMS launch updates",
+    consent_version: "2026-11-02",
+  });
+  // Before supabase/waitlist-offer.sql is run, join_waitlist doesn't exist; signups still save.
+  async function insertOnly(entry, reference) {
     const response = await fetchImpl(`${url}/rest/v1/waitlist`, {
       method: "POST",
-      headers: {
-        apikey: apiKey,
-        "Content-Type": "application/json",
-        Prefer: "return=minimal",
-      },
-      body: JSON.stringify({
-        name: entry.name,
-        email: entry.email,
-        reference,
-        finish: entry.finish,
-        consent: "RMS launch updates",
-        consent_version: "2026-11-02",
-      }),
+      headers: { ...headers, Prefer: "return=minimal" },
+      body: JSON.stringify(row(entry, reference)),
     });
     if (response.status === 409) return { status: "already_registered" };
     if (!response.ok) {
-      let code = "";
-      try {
-        code = (await response.json()).code || "";
-      } catch {
-        code = "";
-      }
+      const code = await errorCode(response);
       if (code === "23505") return { status: "already_registered" };
-      const error = new Error(
-        code === "PGRST205"
-          ? "The invitation list isn't ready yet. Please try again shortly."
-          : "Your invitation couldn’t be saved right now. Please try again shortly.",
-      );
-      error.status = 503;
-      throw error;
+      throw unavailable(code);
     }
+    return { status: "reserved", offer: null };
+  }
+  async function join(entry, reference) {
+    const fields = row(entry, reference);
+    const response = await fetchImpl(`${url}/rest/v1/rpc/join_waitlist`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(Object.fromEntries(Object.entries(fields).map(([key, value]) => [`p_${key}`, value]))),
+    });
+    if (!response.ok) {
+      const code = await errorCode(response);
+      if (response.status === 404 || code === "PGRST202") return insertOnly(entry, reference);
+      if (code === "23505") return { status: "already_registered" };
+      throw unavailable(code);
+    }
+    const result = await response.json();
+    if (result?.status === "already_registered") return { status: "already_registered" };
+    return { status: "reserved", offer: readOffer(result?.offer) };
+  }
+  return async function reserve(entry) {
+    const reference = `RMS-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const saved = await join(entry, reference);
+    if (saved.status !== "reserved") return saved;
     const emailed = await sendInvitation({
       fetchImpl,
       apiKey: resendKey,
@@ -115,7 +150,16 @@ export function createSupabaseWaitlist({
       name: entry.name,
       reference,
       finish: entry.finish,
+      offer: saved.offer,
     });
-    return { status: "reserved", reference, emailed };
+    // Normally the code only travels by email; the page just learns that one is on its way.
+    return {
+      status: "reserved",
+      reference,
+      emailed,
+      offer: Boolean(saved.offer),
+      // If the email didn't go out, show the code on the page so it isn't lost.
+      ...(saved.offer && emailed === false ? { offerCode: saved.offer.code } : {}),
+    };
   };
 }

@@ -12,6 +12,7 @@ import { useMoney } from "../currency/currency.context";
 import { CurrencyNote } from "../currency/currency-select";
 import { Minus, Plus, X, ArrowRight, ShoppingBag } from "lucide-react";
 import { EmptyState } from "../../components/empty-state/empty-state";
+import { PriceTag } from "../sale/price-tag";
 export function Cart() {
   const { items, subtotal, updateQuantity, removeItem } = useCart();
   const { closeDialog } = useDialogs();
@@ -30,7 +31,7 @@ export function Cart() {
               <div className="bag-item-info">
                 <Link to={piecePath(product)}>{product.name}</Link>
                 <p>{pieceLine(item.color || colourway?.color, item.size)}</p>
-                <span>{money(product.price)}</span>
+                <span><PriceTag price={product.price} productId={product.id} colourwayId={item.colourwayId || colourway?.id} /></span>
                 <div className="quantity">
                   <button
                     aria-label={`Decrease quantity of ${product.name}`}

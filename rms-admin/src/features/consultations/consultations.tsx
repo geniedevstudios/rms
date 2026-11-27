@@ -84,7 +84,7 @@ export function StudioConsultations() {
         if (!stop) setCalendar(next);
       })
       .catch(() => {});
-    const timer = window.setInterval(() => void load(), 20000);
+    const timer = window.setInterval(() => { if (!document.hidden) void load(); }, 20000);
     return () => {
       stop = true;
       window.clearInterval(timer);

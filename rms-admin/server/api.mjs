@@ -170,10 +170,10 @@ export function createApi({
   const admins = createAdminStore(directory, adminEmail, records?.admins ?? null);
   const orderBook = records?.orders ?? createOrderStore(directory);
   const consultations = records?.consultations ?? createConsultationStore(directory);
-  const notifications = createNotifications({ directory, config: { ...notificationsConfig, apiKey: mail?.apiKey, from: mail?.from, adminEmail: notificationsConfig.adminEmail || adminEmail }, contentStore: store, orderBook, remote: records?.mail ?? null, shippo });
+  const notifications = createNotifications({ directory, config: { ...notificationsConfig, apiKey: mail?.apiKey, from: mail?.from, adminEmail: notificationsConfig.adminEmail || adminEmail }, contentStore: store, orderBook, remote: records?.mail ?? null, offers: records?.offers ?? null, shippo });
   const secureCookie = process.env.COOKIE_SECURE === "true" || process.env.VERCEL === "1" ? "; Secure" : "";
   if (worker) {
-    const notificationTimer = setInterval(() => { void notifications.tick().catch((error) => console.error("RMS email worker could not finish. Pending messages will retry.", error?.stack || error?.message || error)); }, 10000);
+    const notificationTimer = setInterval(() => { void notifications.tick({ auto: true }).catch((error) => console.error("RMS email worker could not finish. Pending messages will retry.", error?.stack || error?.message || error)); }, 10000);
     notificationTimer.unref();
     onWorkerCreated(notificationTimer);
   }

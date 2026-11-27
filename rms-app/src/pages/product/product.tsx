@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useDialogs } from "../../components/dialogs/dialogs.context";
 import { pieceColourways } from "../../data/size-guide";
 import { Link } from "../../routing/link";
-import { useMoney } from "../../features/currency/currency.context";
 import { PieceCare } from "../../features/products/care-guide/care-guide";
 import { ProductPurchase } from "../../features/products/product-purchase/product-purchase";
 import { Plus, ArrowUpRight, ArrowRight } from "lucide-react";
@@ -12,9 +11,9 @@ import { collectionForProduct, collectionTitle } from "../../data/collections";
 import { products } from "../../data/products";
 import { ProductCard } from "../../features/products/product-card/product-card";
 import { ProductGallery, productFrames } from "../../features/products/product-gallery/product-gallery";
+import { PriceTag } from "../../features/sale/price-tag";
 export function ProductPage({ product }: { product: Product }) {
   const { openDialog } = useDialogs();
-  const money = useMoney();
   const ways = pieceColourways(product);
   const [colourId, setColourId] = useState(ways[0]?.id ?? "");
   useEffect(() => {
@@ -53,7 +52,7 @@ export function ProductPage({ product }: { product: Product }) {
             <h1>{product.name}</h1>
             {product.tag && <span className="name-label">{product.tag}</span>}
           </div>
-          <p className="product-price">{money(product.price)}</p>
+          <p className="product-price"><PriceTag price={product.price} productId={product.id} colourwayId={colourway?.id} /></p>
           <p className="product-description">{product.description}</p>
           <ProductPurchase product={product} colourway={colourway} onColour={setColourId} />
           <div className="product-accordions">

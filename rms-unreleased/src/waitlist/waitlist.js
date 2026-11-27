@@ -155,6 +155,8 @@ export function setupWaitlist(card, { onReserved, onReset }) {
         declined: result.status === "already_registered",
         reference: result.reference,
         emailed: result.emailed,
+        offer: result.offer === true,
+        offerCode: typeof result.offerCode === "string" ? result.offerCode : "",
       });
     } catch (failure) {
       error.textContent =

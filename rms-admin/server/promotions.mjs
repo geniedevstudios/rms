@@ -1,6 +1,7 @@
-import { isSizeAvailable } from "../shared/product-sizes.mjs";
+import { isSizeAvailable, productSizes } from "../shared/product-sizes.mjs";
 import { resolveColourway } from "../shared/colourways.mjs";
 import { quantityCap } from "../shared/stock.mjs";
+import { sale, onSale, unitDiscountCents } from "../shared/sale.mjs";
 
 function check(condition, message) {
   if (!condition) throw Object.assign(new Error(message), { status: 400 });
@@ -26,13 +27,27 @@ export function validatePromotions(promotions, media) {
   }
 }
 
-// Only server-owned prices and published codes can affect the amount charged.
-export function quoteCheckout(published, body, now = Date.now()) {
+export const personalCodePattern = /^RMS25-[A-Z0-9]{10}$/;
+const accra = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "Africa/Accra" });
+
+// Personal waitlist codes are single-use and only work for the email that joined.
+function checkPersonal(personal, email, now) {
+  check(personal, "This promo code is unavailable or has expired.");
+  check(!personal.redeemedAt, "This code has already been used.");
+  check(now >= personal.validFrom && now <= personal.validUntil,
+    `Your code works from ${accra.format(personal.validFrom)} to ${accra.format(personal.validUntil)}.`);
+  check(email, "Enter the email you joined the waitlist with, then apply your code.");
+  check(email === personal.email, "This code belongs to the email you joined the waitlist with. Use that email at checkout.");
+}
+
+// Only server-owned prices, the sale in shared/sale.mjs, and published or personal codes affect the amount charged.
+// `personal` is the stored record for an RMS25- code (or null when it doesn't exist); `email` is the checkout email.
+export function quoteCheckout(published, body, now = Date.now(), { personal = null, email = "" } = {}) {
   check(Array.isArray(body.items) && body.items.length > 0 && body.items.length <= 30, "Add pieces to your bag.");
   const catalog = [...published.products, ...published.customDesigns].filter(p => p.status === "active");
   const items = body.items.map(item => {
     const piece = catalog.find(p => p.id === item?.productId);
-    check(piece && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 10 && ["XS", "S", "M", "L", "XL"].includes(item.size), "A piece in your bag is unavailable.");
+    check(piece && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 10 && productSizes.includes(item.size), "A piece in your bag is unavailable.");
     const way = resolveColourway(piece, item.colourwayId);
     check(way, `That colour is no longer available for ${piece.name}. Please choose another colour or remove it from your bag.`);
     check(isSizeAvailable(way, item.size), `Size ${item.size} is no longer available for ${piece.name}. Please choose another size or remove it from your bag.`);
@@ -53,13 +68,25 @@ export function quoteCheckout(published, body, now = Date.now()) {
   }
   const subtotalCents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
   const promoCode = String(body.promoCode || "").trim().toUpperCase();
-  let discountCents = 0;
-  if (promoCode) {
+  const usePersonal = personalCodePattern.test(promoCode);
+  if (usePersonal) checkPersonal(personal, String(email || "").trim().toLowerCase(), now);
+  // A personal code replaces the sale percent on sale pieces; it doesn't add to it.
+  const percent = usePersonal ? personal.percent || sale.codePercent : sale.percent;
+  let saleCents = 0;
+  for (const item of items) {
+    if (!onSale(item.productId, item.colourwayId, now)) continue;
+    item.sale = true;
+    saleCents += unitDiscountCents(item.price, percent) * item.quantity;
+  }
+  if (usePersonal) check(saleCents > 0, "Your code applies to the sale pieces. Add one to your bag to use it.");
+  let discountCents = saleCents;
+  if (promoCode && !usePersonal) {
     const promo = published.promotions?.codes.find(p => p.code === promoCode && p.active);
     check(promo && (!promo.expiresOn || now <= Date.parse(`${promo.expiresOn}T23:59:59.999Z`)), "This promo code is unavailable or has expired.");
     check(subtotalCents >= Math.round(promo.minimumSpend * 100), `This code requires a minimum spend of GH₵ ${promo.minimumSpend.toFixed(2)}.`);
-    discountCents = promo.type === "percentage" ? Math.round(subtotalCents * promo.value / 100) : Math.round(promo.value * 100);
-    check(discountCents < subtotalCents, "Your order total must be greater than this discount.");
+    const base = subtotalCents - saleCents;
+    discountCents += promo.type === "percentage" ? Math.round(base * promo.value / 100) : Math.round(promo.value * 100);
   }
-  return { items, subtotal: subtotalCents / 100, discount: discountCents / 100, total: (subtotalCents - discountCents) / 100, promoCode };
+  check(discountCents < subtotalCents, "Your order total must be greater than this discount.");
+  return { items, subtotal: subtotalCents / 100, saleDiscount: (usePersonal ? 0 : saleCents) / 100, discount: discountCents / 100, total: (subtotalCents - discountCents) / 100, promoCode };
 }

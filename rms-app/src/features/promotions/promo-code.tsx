@@ -4,8 +4,9 @@ import { followupRequest } from "../checkout-followup/checkout-followup";
 import { useMoney } from "../currency/currency.context";
 import "./promotions.styles.css";
 
-type Quote = { subtotal: number; discount: number; total: number; promoCode: string };
-export function usePromoCode(items: CartItem[], subtotal: number) {
+type Quote = { subtotal: number; saleDiscount?: number; discount: number; total: number; promoCode: string };
+// `getEmail` lets personal waitlist codes be checked against the email they were issued to.
+export function usePromoCode(items: CartItem[], subtotal: number, getEmail: () => string = () => "") {
   const [input, setInput] = useState("");
   const [applied, setApplied] = useState<{ quote: Quote; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,7 +21,7 @@ export function usePromoCode(items: CartItem[], subtotal: number) {
     if (!input.trim()) { setError("Enter a promo code."); return; }
     setBusy(true); setError("");
     try {
-      const next: Quote = await followupRequest("/quote", { items, promoCode: input.trim() });
+      const next: Quote = await followupRequest("/quote", { items, promoCode: input.trim(), email: getEmail().trim() });
       if (id !== request.current || currentKey.current !== key) return;
       setApplied({ quote: next, key }); setInput(next.promoCode);
     } catch (reason) {

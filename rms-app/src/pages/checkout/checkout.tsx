@@ -1,3 +1,6 @@
+import { PriceTag } from "../../features/sale/price-tag";
+import { cartFullSubtotal } from "../../features/cart/cart.logic";
+import { sale } from "../../shared/sale.mjs";
 import {
   checkoutToken,
   saveCheckout,
@@ -40,7 +43,9 @@ export function Checkout() {
   const { items: bag, subtotal, clearCart, restoreCart } = useCart();
   const shown = useMoney();
   const { customer } = useAccount();
-  const promo = usePromoCode(bag, subtotal);
+  const promo = usePromoCode(bag, subtotal, () => String(formRef.current ? new FormData(formRef.current).get("email") || "" : ""));
+  const fullSubtotal = cartFullSubtotal(bag);
+  const saleSaving = Math.round((fullSubtotal - subtotal) * 100) / 100;
   const { placeOrder } = useOrders();
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
@@ -418,7 +423,7 @@ export function Checkout() {
                 <div>
                   <h3>{p.name}</h3>
                   <p>{pieceLine(item.color || colourway?.color, item.size, item.quantity)}</p>
-                  <span>{shown(p.price * item.quantity)}</span>
+                  <span><PriceTag price={p.price} productId={p.id} colourwayId={item.colourwayId || colourway?.id} quantity={item.quantity} /></span>
                 </div>
               </div>
             );
@@ -427,8 +432,9 @@ export function Checkout() {
           <div className="checkout-totals">
             <div>
               <span>Subtotal</span>
-              <span>{shown(promo.quote?.subtotal ?? subtotal)}</span>
+              <span>{shown(promo.quote?.subtotal ?? fullSubtotal)}</span>
             </div>
+            {!promo.quote && saleSaving > 0 && <div><span>December sale · {sale.percent}%</span><span>−{shown(saleSaving)}</span></div>}
             {promo.quote && <div><span>Discount · {promo.quote.promoCode}</span><span>−{shown(promo.quote.discount)}</span></div>}
             <div>
               <span>Delivery</span>

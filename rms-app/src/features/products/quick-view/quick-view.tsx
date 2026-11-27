@@ -5,13 +5,12 @@ import { pieceColourways } from "../../../data/size-guide";
 import type { Product } from "../../../types/product";
 import { Link } from "../../../routing/link";
 import { productPath } from "../../../routing/navigation";
-import { useMoney } from "../../currency/currency.context";
 import { ProductPurchase } from "../product-purchase/product-purchase";
 import { ProductGallery, productFrames } from "../product-gallery/product-gallery";
 import "./quick-view.styles.css";
+import { PriceTag } from "../../sale/price-tag";
 
 export function QuickView({ product }: { product: Product }) {
-  const money = useMoney();
   const ways = pieceColourways(product);
   const [colourId, setColourId] = useState(ways[0]?.id ?? "");
   useEffect(() => {
@@ -39,7 +38,7 @@ export function QuickView({ product }: { product: Product }) {
           <h3>{product.name}</h3>
           {product.tag && <span className="name-label">{product.tag}</span>}
         </div>
-        <p className="quick-view-price">{money(product.price)}</p>
+        <p className="quick-view-price"><PriceTag price={product.price} productId={product.id} colourwayId={colourway?.id} /></p>
         <p className="quick-view-description">{product.description}</p>
         <ProductPurchase product={product} colourway={colourway} onColour={setColourId} />
         <Link to={productPath(product.id)} className="text-link">

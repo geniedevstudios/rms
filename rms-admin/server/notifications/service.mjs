@@ -4,7 +4,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { HttpError } from "../content-store.mjs";
 import { serialTask } from "../serial-task.mjs";
 import { buildNotificationMessage } from "./message.mjs";
-import { quoteCheckout } from "../promotions.mjs";
+import { quoteCheckout, personalCodePattern } from "../promotions.mjs";
 import { countryCode, countryName } from "../shippo.mjs";
 import { consultationFee } from "../consultations.mjs";
 import { readJsonIfPresent } from "../studio-db.mjs";
@@ -75,10 +75,46 @@ export function createNotifications({
   fetchImpl = fetch,
   now = () => Date.now(),
   shippo = null,
+  offers = null,
 }) {
   const file = resolve(directory, "notifications.json");
   const serial = serialTask();
   let running = false;
+  // The background worker only reads the database when something is due or has changed.
+  let wakeAt = 0;
+  let generation = 0;
+  const touch = () => { generation++; wakeAt = 0; };
+  const livePublished = () =>
+    typeof contentStore.readPublishedState === "function"
+      ? contentStore.readPublishedState()
+      : contentStore.read();
+  function nextWake(data, ready) {
+    const t = now();
+    let next = t + 5 * 60000;
+    if (ready) for (const job of data.jobs) if (job.state === "pending") next = Math.min(next, job.next);
+    for (const c of data.checkouts) {
+      if (c.completed || c.cancelled || t - c.created > 30 * 24 * HOUR) continue;
+      for (const a of c.references || []) next = Math.min(next, a.nextCheck || t);
+      if (!c.reminded && !c.failed) next = Math.min(next, c.updated + 24 * HOUR);
+    }
+    return Math.max(next, t + 10000);
+  }
+  // Looks up a personal waitlist code (RMS25-…) before pricing; published codes need no lookup.
+  async function price(published, body, email) {
+    const code = String(body?.promoCode || "").trim().toUpperCase();
+    const personal = personalCodePattern.test(code) && offers ? await offers.find(code) : null;
+    return quoteCheckout(published, body, now(), { personal, email });
+  }
+  // A paid order uses up its personal code. Payment already succeeded, so failures are only logged.
+  async function redeemCode(order) {
+    if (!offers || !personalCodePattern.test(order.promoCode || "")) return;
+    try {
+      if (!(await offers.redeem(order.promoCode, order.id)))
+        console.error(`RMS order ${order.id} used personal code ${order.promoCode} after it was already redeemed.`);
+    } catch (error) {
+      console.error(`RMS order ${order.id} is paid, but code ${order.promoCode} could not be marked used.`, error?.message || error);
+    }
+  }
   async function read() {
     if (remote) {
       const saved = await remote.load();
@@ -195,11 +231,12 @@ export function createNotifications({
   }
   const service = {
     async quote(body) {
-      const { published } = await contentStore.read();
-      const { items, ...totals } = quoteCheckout(published, body, now());
+      const { published } = await livePublished();
+      const { items, ...totals } = await price(published, body, body?.email);
       return totals;
     },
     initialize(token, reference) {
+      touch();
       return serial(async () => {
         if (!config.paystackSecret) throw new HttpError(503, "Payment is not configured.");
         const data = await read();
@@ -209,8 +246,8 @@ export function createNotifications({
         if (attempt.accessCode) return { accessCode: attempt.accessCode, reference };
         const order = attempt.order;
         // Recheck offers before starting payment; initiated payments keep their quoted amount.
-        const { published } = await contentStore.read();
-        const current = quoteCheckout(published, order, now());
+        const { published } = await livePublished();
+        const current = await price(published, order, order.email);
         const delivery = Math.round(Number(order.shipping?.cedis || 0) * 100);
         const total = (Math.round(current.total * 100) + delivery) / 100;
         if (total !== order.total || now() - order.updated > 15 * 60000)
@@ -253,6 +290,7 @@ export function createNotifications({
       });
     },
     async order(order) {
+      touch();
       const savedCheckout = await serial(
         async () =>
           (await read()).checkouts
@@ -278,6 +316,7 @@ export function createNotifications({
           "Payment has not been confirmed for this order.",
         );
       let saved = await serial(async () => persistOrder(await read(), order));
+      await redeemCode(order);
       if (saved.shipping?.rateId && shippo?.enabled) {
         try {
           const label = await shippo.buy(saved.shipping.rateId);
@@ -334,6 +373,7 @@ export function createNotifications({
       return payment;
     },
     async event(kind, record) {
+      touch();
       await serial(async () => {
         const data = await read();
         enqueue(data, kind, record);
@@ -342,6 +382,7 @@ export function createNotifications({
       void service.tick({ deliverOnly: true }).catch(() => {});
     },
     async issue(token, reference, reason) {
+      touch();
       await serial(async () => {
         const data = await read();
         const c = data.checkouts.find((c) => c.token === token && !c.completed);
@@ -355,6 +396,7 @@ export function createNotifications({
       return { recorded: true };
     },
     checkout(body) {
+      touch();
       return serial(async () => {
         if (!TOKEN.test(body?.token || ""))
           throw new HttpError(400, "Invalid checkout session.");
@@ -374,8 +416,8 @@ export function createNotifications({
           .toLowerCase();
         if (!emailPattern.test(email) || email.length > 254)
           throw new HttpError(400, "Enter a valid email.");
-        const { published } = await contentStore.read();
-        const quote = quoteCheckout(published, body, now());
+        const { published } = await livePublished();
+        const quote = await price(published, body, email);
         const destination = body.address || {};
         const code = countryCode(destination.country);
         let shipping = null;
@@ -479,6 +521,7 @@ export function createNotifications({
       });
     },
     optOut(token) {
+      touch();
       return serial(async () => {
         const data = await read();
         const c = data.checkouts.find((c) => c.token === token);
@@ -500,12 +543,15 @@ export function createNotifications({
         return { stopped: true };
       });
     },
-    async tick({ deliverOnly = false } = {}) {
+    async tick({ deliverOnly = false, auto = false } = {}) {
       if (running) return;
+      if (auto && now() < wakeAt) return;
       running = true;
       try {
         await serial(async () => {
+          const gen = generation;
           const data = await read();
+          const before = JSON.stringify(data);
           // Persisted sessions let payment reconciliation and reminders survive closed tabs/restarts.
           for (const c of deliverOnly ? [] : data.checkouts) {
             if (
@@ -550,7 +596,7 @@ export function createNotifications({
                     snapshot.phone &&
                     snapshot.address.street &&
                     snapshot.address.city
-                  )
+                  ) {
                     await persistOrder(data, {
                       ...snapshot,
                       id: reference,
@@ -558,7 +604,8 @@ export function createNotifications({
                       paid: true,
                       status: "confirmed",
                     });
-                  else suppress(data, c.email);
+                    await redeemCode({ ...snapshot, id: reference });
+                  } else suppress(data, c.email);
                   break;
                 }
                 if (payment.status === "failed" && matches(payment, snapshot)) {
@@ -593,15 +640,16 @@ export function createNotifications({
               c.reminded = true;
             }
           }
-          await write(data);
-          if (
-            !config.enabled ||
-            config.linksReady === false ||
-            !config.apiKey ||
-            !config.from ||
-            !config.adminEmail
-          )
-            return;
+          if (JSON.stringify(data) !== before) await write(data);
+          const ready = Boolean(
+            config.enabled &&
+              config.linksReady !== false &&
+              config.apiKey &&
+              config.from &&
+              config.adminEmail,
+          );
+          if (gen === generation) wakeAt = nextWake(data, ready);
+          if (!ready) return;
           for (const job of data.jobs
             .filter((j) => j.state === "pending" && j.next <= now())
             .slice(0, 20)) {
@@ -646,6 +694,9 @@ export function createNotifications({
               job.firstAttempt ||= now();
               job.attempts++;
               await write(data);
+              const attachments =
+                job.message.attachments ||
+                (await buildNotificationMessage(job.kind, job.record, job.audience, config, directory)).attachments;
               const response = await fetchImpl(
                 "https://api.resend.com/emails",
                 {
@@ -665,7 +716,7 @@ export function createNotifications({
                     subject: job.message.subject,
                     html: job.message.html,
                     text: job.message.text,
-                    attachments: job.message.attachments,
+                    attachments,
                   }),
                 },
               );
@@ -679,6 +730,7 @@ export function createNotifications({
               job.providerId = (await response.json()).id;
               job.state = "sent";
               job.sent = now();
+              delete job.message;
               delete job.error;
             } catch (error) {
               job.error = error.status
@@ -696,6 +748,7 @@ export function createNotifications({
               await new Promise((resolve) => setTimeout(resolve, 650));
             await write(data);
           }
+          if (gen === generation) wakeAt = nextWake(data, ready);
         });
       } finally {
         running = false;
@@ -706,7 +759,9 @@ export function createNotifications({
     },
     status() {
       return serial(async () => {
-        const data = await read();
+        const counts = remote?.counts ? await remote.counts() : null;
+        const data = counts ? null : await read();
+        const count = (state) => counts ? counts[state] : data.jobs.filter((j) => j.state === state).length;
         return {
           configured: Boolean(
             config.apiKey && config.from && config.adminEmail,
@@ -714,9 +769,9 @@ export function createNotifications({
           enabled: config.enabled,
           linksReady: config.linksReady !== false,
           paymentsReady: Boolean(config.paystackSecret),
-          pending: data.jobs.filter((j) => j.state === "pending").length,
-          review: data.jobs.filter((j) => j.state === "review").length,
-          sent: data.jobs.filter((j) => j.state === "sent").length,
+          pending: count("pending"),
+          review: count("review"),
+          sent: count("sent"),
         };
       });
     },

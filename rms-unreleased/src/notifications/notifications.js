@@ -22,7 +22,7 @@ export function setupReservationNotice(onReset, onClose) {
       close();
   });
   return {
-    show({ declined, reference, emailed }) {
+    show({ declined, reference, emailed, offer = false, offerCode = "" }) {
       dialog.classList.toggle("already-reserved", declined);
       document.querySelector("#result-icon").textContent = declined ? "↗" : "✓";
       document.querySelector("#result-label").textContent = declined
@@ -38,6 +38,10 @@ export function setupReservationNotice(onReset, onClose) {
           : emailed
             ? "Welcome to the inner circle. Your place is reserved, and a confirmation is on its way. We’ll write again when our new world opens."
             : "Welcome to the inner circle. Your place is reserved. We’ll be in touch when our new world opens.";
+      if (!declined && offer)
+        document.querySelector("#result-description").textContent += offerCode
+          ? ` You’re one of our first 25 new members: your personal 25% code is ${offerCode}, for 10–13 December. Keep it somewhere safe.`
+          : " You’re one of our first 25 new members: your personal 25% code for 10–13 December is in that email.";
       document.querySelector("#receipt-id").textContent = declined
         ? "YOUR EXISTING INVITATION IS SAFE"
         : reference;
