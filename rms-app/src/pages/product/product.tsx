@@ -52,7 +52,7 @@ export function ProductPage({ product }: { product: Product }) {
             <h1>{product.name}</h1>
             {product.tag && <span className="name-label">{product.tag}</span>}
           </div>
-          <p className="product-price"><PriceTag price={product.price} productId={product.id} colourwayId={colourway?.id} /></p>
+          <p className="product-price"><PriceTag product={product} colourwayId={colourway?.id} /></p>
           <p className="product-description">{product.description}</p>
           <ProductPurchase product={product} colourway={colourway} onColour={setColourId} />
           <div className="product-accordions">

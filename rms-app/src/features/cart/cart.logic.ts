@@ -3,6 +3,7 @@ import { sizes } from "../../data/products.ts";
 import { isSizeAvailable, pieceColourways, resolveColourway } from "../../data/size-guide";
 import { quantityCap } from "../../shared/stock.mjs";
 import { salePrice } from "../../shared/sale.mjs";
+import { siteContent } from "../../content/content";
 import type { CartItem, CartItemKey } from "../../types/cart.ts";
 
 export const MAX_ITEM_QUANTITY = 10;
@@ -88,19 +89,13 @@ export function changeCartQuantity(
 
 export const cartCount = (items: CartItem[]) =>
   items.reduce((sum, item) => sum + item.quantity, 0);
-/** Full-price total of the bag. */
-export const cartFullSubtotal = (items: CartItem[]) =>
-  items.reduce((sum, item) => {
-    const product = findPiece(item.productId);
-    return sum + (product?.price ?? 0) * item.quantity;
-  }, 0);
 /** What the bag costs with the December sale applied, before any code. Computed in cents like the server. */
 export const cartSubtotal = (items: CartItem[]) =>
   items.reduce((sum, item) => {
     const product = findPiece(item.productId);
     if (!product) return sum;
     const way = resolveColourway(product, item.colourwayId);
-    return sum + Math.round(salePrice(product.price, product.id, way?.id || item.colourwayId || "") * 100) * item.quantity;
+    return sum + Math.round(salePrice(product, way?.id || item.colourwayId || "", siteContent.promotions) * 100) * item.quantity;
   }, 0) / 100;
 
 export function isCart(value: unknown): value is CartItem[] {

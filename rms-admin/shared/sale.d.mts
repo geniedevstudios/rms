@@ -1,0 +1,11 @@
+import type { Promotions, Sale } from "./content.types";
+type Priced = { id: string; price: number };
+export const maxSalePercent: number;
+export const defaultCodePercent: number;
+export function saleWindow(sale?: Pick<Sale, "startsOn" | "endsOn">): { start: number; end: number } | null;
+export function saleRunning(sale?: Sale, now?: number): boolean;
+export function saleCovers(sale: Pick<Sale, "pieces"> | undefined, productId: string, colourwayId?: string): boolean;
+export function salePercent(product: Priced | undefined, colourwayId: string | undefined, promotions?: Promotions, now?: number): number;
+export function unitDiscountCents(price: number, percent: number): number;
+export function discounted(price: number, percent: number): number;
+export function salePrice(product: Priced, colourwayId: string | undefined, promotions?: Promotions, now?: number): number;

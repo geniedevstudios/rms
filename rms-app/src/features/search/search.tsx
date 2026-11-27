@@ -34,7 +34,7 @@ export function SearchPanel() {
             <div>
               <h3>{p.name}</h3>
               {colour && <p>{colour.name}</p>}
-              <span><PriceTag price={p.price} productId={p.id} /></span>
+              <span><PriceTag product={p} /></span>
             </div>
             <ArrowUpRight size={16} />
           </Link>

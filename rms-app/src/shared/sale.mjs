@@ -1,38 +1,49 @@
-// December 2026 sale. Africa/Accra is UTC, so these are whole local days.
+// Sales, created under Promotions in the studio: a percent, whole days in Ghana time (= UTC),
+// and the pieces they cover. A piece id covers every colour; "pieceId/colourwayId" covers one.
 // Keep this file identical in rms-admin/shared and rms-app/src/shared: the server charges
 // from it and the storefront displays from it.
-export const sale = {
-  percent: 20,
-  // Personal waitlist codes (RMS25-…) give this instead of the sale percent, on the same pieces.
-  codePercent: 25,
-  startsAt: Date.parse("2026-12-10T00:00:00.000Z"),
-  endsAt: Date.parse("2026-12-13T23:59:59.999Z"),
-  // A product id covers every colourway; "productId/colourwayId" covers one colourway only.
-  pieces: [
-    "zee-top",
-    "frankie-shirt",
-    "osa-jewel-pants",
-    "ara-shirt",
-    "yama-set",
-    "nikota",
-    "ave-elana",
-    "elana-pants",
-    "pandora-skirt",
-  ],
-};
 
-export const saleActive = (now = Date.now()) => now >= sale.startsAt && now <= sale.endsAt;
+const day = /^\d{4}-\d{2}-\d{2}$/;
+export const maxSalePercent = 90;
+// Personal waitlist codes (RMS25-…) replace the sale percent with their own on sale pieces.
+export const defaultCodePercent = 25;
 
-export function onSale(productId, colourwayId = "", now = Date.now()) {
-  if (!saleActive(now)) return false;
-  return sale.pieces.includes(productId) || (!!colourwayId && sale.pieces.includes(`${productId}/${colourwayId}`));
+/** A sale's days as timestamps, or null when they aren't valid. */
+export function saleWindow(sale) {
+  if (!sale || !day.test(sale.startsOn || "") || !day.test(sale.endsOn || "")) return null;
+  const start = Date.parse(`${sale.startsOn}T00:00:00.000Z`);
+  const end = Date.parse(`${sale.endsOn}T23:59:59.999Z`);
+  return Number.isFinite(start) && Number.isFinite(end) && end >= start ? { start, end } : null;
+}
+
+export function saleRunning(sale, now = Date.now()) {
+  const period = saleWindow(sale);
+  return sale?.active !== false && !!period && now >= period.start && now <= period.end;
+}
+
+/** Whether a sale includes this piece, or this colour of it. */
+export function saleCovers(sale, productId, colourwayId = "") {
+  const pieces = Array.isArray(sale?.pieces) ? sale.pieces : [];
+  return pieces.includes(productId) || (!!colourwayId && pieces.includes(`${productId}/${colourwayId}`));
+}
+
+/** The percentage off right now: the best running sale covering the piece, or 0. */
+export function salePercent(product, colourwayId, promotions, now = Date.now()) {
+  let best = 0;
+  for (const sale of promotions?.sales ?? []) {
+    if (!saleRunning(sale, now) || !saleCovers(sale, product?.id, colourwayId)) continue;
+    if (Number.isInteger(sale.percent) && sale.percent > best && sale.percent <= maxSalePercent) best = sale.percent;
+  }
+  return best;
 }
 
 /** Discount on one unit, in cents, so every surface rounds the same way. */
 export const unitDiscountCents = (price, percent) => Math.round((Math.round(price * 100) * percent) / 100);
 
+/** Price after a percentage, in cedis. */
+export const discounted = (price, percent) => (Math.round(price * 100) - unitDiscountCents(price, percent)) / 100;
+
 /** The price a shopper pays for one unit with no code, in cedis. */
-export function salePrice(price, productId, colourwayId = "", now = Date.now()) {
-  if (!onSale(productId, colourwayId, now)) return price;
-  return (Math.round(price * 100) - unitDiscountCents(price, sale.percent)) / 100;
+export function salePrice(product, colourwayId, promotions, now = Date.now()) {
+  return discounted(product.price, salePercent(product, colourwayId, promotions, now));
 }

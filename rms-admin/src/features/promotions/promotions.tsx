@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Plus, Tag, Megaphone, PanelTop, Trash2 } from "lucide-react";
-import type { PromoCode, PromotionAdvert, Promotions as PromotionSettings } from "../../../shared/content.types";
+import { Plus, Trash2 } from "lucide-react";
+import type { Product, PromoCode, PromotionAdvert, Promotions as PromotionSettings, Sale } from "../../../shared/content.types";
 import { defaultPromotions, emptyAdvert } from "../../../shared/promotions";
 import { useContent } from "../../app/content.context";
-import { Empty, Field, Modal, PageHeading } from "../../components/ui";
+import { Field, Modal, PageHeading, Thumb } from "../../components/ui";
 import { SelectMenu } from "../../components/select-menu/select-menu";
 import { MediaField } from "../media/media-picker";
 import { DestinationPicker } from "../../components/destination-picker";
+import { discounted, saleWindow } from "../../../shared/sale.mjs";
+import { createContentHandle } from "../../lib/content-handle";
 import "./promotions.styles.css";
 
 const freshCode = (): PromoCode => ({ code: "", type: "percentage", value: 10, minimumSpend: 0, expiresOn: "", active: true });
@@ -41,18 +43,16 @@ export function Promotions() {
     change(s => { s.codes = original ? s.codes.map(c => c.code === original ? next : c) : [...s.codes, next]; });
     setEditing(null);
   }
+  const today = new Date().toISOString().slice(0, 10);
+  const activeCodes = settings.codes.filter(c => c.active && (!c.expiresOn || c.expiresOn >= today)).length;
   return <>
     <PageHeading eyebrow="A LITTLE MORE TO LOVE" title="An invitation to discover."
       description="Create offers and give them a place in your storefront. Save and publish to make changes live." />
-    <div className="promotion-stats">
-      <div><Tag size={18} /><strong>{settings.codes.filter(c => c.active && (!c.expiresOn || c.expiresOn >= new Date().toISOString().slice(0, 10))).length}</strong><span>Active codes in draft</span></div>
-      <div><PanelTop size={18} /><strong>{settings.banner.enabled ? "On" : "Off"}</strong><span>Announcement bar</span></div>
-      <div><Megaphone size={18} /><strong>{settings.popup.enabled ? "On" : "Off"}</strong><span>Welcome popup</span></div>
-    </div>
+    <SalesEditor />
     <section className="panel promotion-codes">
-      <div className="promotion-section-heading"><div><span className="eyebrow">01 / THE OFFER</span><h2>Promo codes</h2><p className="muted">One code per order, across ready-to-wear and made-to-order pieces.</p></div>
+      <div className="promotion-section-heading"><div><h2>Promo codes</h2><p className="muted">{activeCodes ? `${activeCodes} active` : "None active"} · One code per order, on any piece.</p></div>
         <button className="button" onClick={() => edit()}><Plus size={16} /> Create code</button></div>
-      {!settings.codes.length ? <Empty title="Your first offer starts here." description="Create a percentage or fixed-amount discount for checkout." /> :
+      {!settings.codes.length ? <p className="promotion-empty">No codes yet.</p> :
         <div className="promotion-code-list">{[...settings.codes].reverse().map(code => {
           const expired = !!code.expiresOn && code.expiresOn < new Date().toISOString().slice(0, 10);
           return <div className="promotion-code" key={code.code}>
@@ -85,7 +85,6 @@ function AdvertEditor({ kind, value, onChange }: { kind: "banner" | "popup"; val
   const popup = kind === "popup";
   const patch = (next: Partial<PromotionAdvert>) => onChange({ ...value, ...next });
   return <section className="panel form-panel promotion-advert">
-    <span className="eyebrow">{popup ? "03 / THE WELCOME" : "02 / ABOVE THE WORDMARK"}</span>
     <h2>{popup ? "Welcome popup" : "Announcement bar"}</h2>
     <p className="muted">{popup ? "Appears on a fresh visit or refresh, once per page load. Skips checkout and order confirmation." : "The slim announcement above the RIVERMINDSTYLE logo on every page."}</p>
     <label className="promotion-toggle"><input type="checkbox" checked={value.enabled} onChange={e => patch({ enabled: e.target.checked })} /> Show on the storefront</label>
@@ -103,4 +102,131 @@ function AdvertEditor({ kind, value, onChange }: { kind: "banner" | "popup"; val
     <button className="button secondary" onClick={() => setRemoving(true)}><Trash2 size={15} /> Remove {popup ? "popup" : "banner"}</button>
     {removing && <Modal title={`Remove the ${popup ? "popup" : "banner"}?`} onClose={() => setRemoving(false)}><p>This clears the advertisement from your draft. Publish to remove it from the storefront.</p><div className="modal-actions"><button className="button secondary" onClick={() => setRemoving(false)}>Keep advertisement</button><button className="button" onClick={() => { onChange({ ...emptyAdvert }); setRemoving(false); }}>Remove advertisement</button></div></Modal>}
   </section>;
+}
+
+const dayLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+/** "10–13 December" within one month, otherwise "28 November – 2 December". */
+const dayRange = (from: string, to: string) =>
+  from.slice(0, 7) === to.slice(0, 7) ? `${Number(from.slice(8))}–${dayLabel(to)}` : `${dayLabel(from)} – ${dayLabel(to)}`;
+const cedis = (value: number) => value.toLocaleString("en-GH", { minimumFractionDigits: 2 });
+
+function saleStatus(sale: Sale, now = Date.now()) {
+  const range = saleWindow(sale);
+  if (!sale.active) return { label: "Off", live: false };
+  if (!range) return { label: "Check the dates", live: false };
+  if (now < range.start) return { label: `Starts ${dayLabel(sale.startsOn)}`, live: false };
+  if (now > range.end) return { label: "Ended", live: false };
+  return { label: `Live · ends ${dayLabel(sale.endsOn)}`, live: true };
+}
+
+/** How many pieces a sale touches; colour-only entries count once per piece. */
+const pieceCount = (sale: Sale) => new Set(sale.pieces.map(id => id.split("/")[0])).size;
+
+function freshSale(): Sale {
+  return { id: "", name: "", percent: 20, startsOn: "", endsOn: "", pieces: [], active: true };
+}
+
+/** Sales take a percent off chosen pieces for whole days; prices switch on and off by themselves. */
+function SalesEditor() {
+  const { content, update } = useContent();
+  const sales = content.promotions?.sales ?? [];
+  const [editing, setEditing] = useState<Sale | null>(null);
+  const [original, setOriginal] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<Sale | null>(null);
+  const [error, setError] = useState("");
+  const change = (fn: (sales: Sale[]) => Sale[]) =>
+    update(c => { c.promotions ??= structuredClone(defaultPromotions); c.promotions.sales = fn(c.promotions.sales ?? []); });
+  function open(sale?: Sale) {
+    setOriginal(sale?.id ?? null);
+    setEditing(sale ? { ...sale, pieces: [...sale.pieces] } : freshSale());
+    setError("");
+  }
+  function save() {
+    if (!editing) return;
+    const name = editing.name.trim();
+    if (!name) return setError("Name the sale, for example “December sale”.");
+    if (!(Number.isInteger(editing.percent) && editing.percent >= 1 && editing.percent <= 90)) return setError("Enter a whole percent from 1 to 90.");
+    if (!saleWindow(editing)) return setError("Choose the first and last day. The last day can’t be before the first.");
+    if (!editing.pieces.length) return setError("Choose at least one piece.");
+    const id = original ?? createContentHandle(name, sales.map(s => s.id), "sale");
+    const next = { ...editing, id, name };
+    change(list => original ? list.map(s => s.id === original ? next : s) : [...list, next]);
+    setEditing(null);
+  }
+  return <section className="panel promotion-sales">
+    <div className="promotion-section-heading"><div><h2>Sales</h2>
+      <p className="muted">A percent off chosen pieces for whole days, Ghana time. Waitlist codes give 25% on the same pieces instead.</p></div>
+      <button className="button" onClick={() => open()}><Plus size={16} /> Create sale</button></div>
+    {!sales.length ? <p className="promotion-empty">No sales yet.</p> :
+      <div className="promotion-code-list">{sales.map(sale => {
+        const status = saleStatus(sale);
+        return <div className="promotion-code" key={sale.id}>
+          <div><strong className="promotion-sale-name">{sale.name}</strong>
+            <p>{sale.percent}% off · {saleWindow(sale) ? dayRange(sale.startsOn, sale.endsOn) : "No dates"} · {pieceCount(sale)} {pieceCount(sale) === 1 ? "piece" : "pieces"}</p></div>
+          <span className={`badge ${status.live ? "green" : ""}`}>{status.label}</span>
+          <div className="row-actions"><button className="button secondary" onClick={() => open(sale)}>Edit</button>
+            <button className="icon-button" aria-label={`Delete ${sale.name}`} onClick={() => setRemoving(sale)}><Trash2 size={16} /></button></div>
+        </div>;
+      })}</div>}
+    {editing && <Modal title={original ? "Edit sale" : "Create a sale"} onClose={() => setEditing(null)}>
+      <div className="form-grid">
+        <Field label="Name"><input maxLength={80} placeholder="December sale" value={editing.name} onChange={e => setEditing({ ...editing, name: e.target.value })} /></Field>
+        <Field label="Percent off"><input type="number" min="1" max="90" step="1" value={Number.isFinite(editing.percent) ? editing.percent : ""} onChange={e => setEditing({ ...editing, percent: e.target.valueAsNumber })} /></Field>
+      </div>
+      <div className="form-grid">
+        <Field label="First day"><input type="date" value={editing.startsOn} onChange={e => setEditing({ ...editing, startsOn: e.target.value, endsOn: editing.endsOn && editing.endsOn >= e.target.value ? editing.endsOn : e.target.value })} /></Field>
+        <Field label="Last day" hint="Runs to the end of this day."><input type="date" min={editing.startsOn || undefined} value={editing.endsOn} onChange={e => setEditing({ ...editing, endsOn: e.target.value })} /></Field>
+      </div>
+      <SalePieces sale={editing} onChange={pieces => setEditing({ ...editing, pieces })} />
+      <label className="promotion-toggle"><input type="checkbox" checked={editing.active} onChange={e => setEditing({ ...editing, active: e.target.checked })} /> On when published</label>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="modal-actions"><button className="button secondary" onClick={() => setEditing(null)}>Cancel</button><button className="button" onClick={save}>Apply to draft</button></div>
+    </Modal>}
+    {removing && <Modal title={`Delete ${removing.name}?`} onClose={() => setRemoving(null)}><p>Its prices go back to normal after you publish. Paid orders keep their discount.</p>
+      <div className="modal-actions"><button className="button secondary" onClick={() => setRemoving(null)}>Keep sale</button>
+        <button className="button" onClick={() => { change(list => list.filter(s => s.id !== removing.id)); setRemoving(null); }}>Delete sale</button></div></Modal>}
+  </section>;
+}
+
+/** Piece picker like a collection's; pieces with several colours can be limited to some of them. */
+function SalePieces({ sale, onChange }: { sale: Sale; onChange: (pieces: string[]) => void }) {
+  const { content } = useContent();
+  const pieces = [...content.products, ...content.customDesigns];
+  const others = (id: string) => sale.pieces.filter(entry => entry !== id && !entry.startsWith(`${id}/`));
+  const colours = (piece: Product) => piece.colourways ?? [];
+  const chosenColours = (piece: Product) =>
+    sale.pieces.includes(piece.id) ? colours(piece).map(way => way.id) : colours(piece).filter(way => sale.pieces.includes(`${piece.id}/${way.id}`)).map(way => way.id);
+  function togglePiece(piece: Product, on: boolean) {
+    onChange(on ? [...others(piece.id), piece.id] : others(piece.id));
+  }
+  function toggleColour(piece: Product, colourId: string) {
+    const current = new Set(chosenColours(piece));
+    if (current.has(colourId)) current.delete(colourId); else current.add(colourId);
+    const all = colours(piece).every(way => current.has(way.id));
+    onChange([...others(piece.id), ...(all ? [piece.id] : colours(piece).filter(way => current.has(way.id)).map(way => `${piece.id}/${way.id}`))]);
+  }
+  const count = pieceCount(sale);
+  return <div className="promotion-sale-pieces">
+    <h3>Pieces <span className="muted">{count ? `${count} chosen` : ""}</span></h3>
+    {!pieces.length ? <p className="muted">Add a piece in Catalog first.</p> :
+      <div className="product-checklist">{pieces.map(piece => {
+        const picked = chosenColours(piece);
+        const selected = sale.pieces.includes(piece.id) || picked.length > 0;
+        const multi = colours(piece).length > 1;
+        const percent = Number.isFinite(sale.percent) ? sale.percent : 0;
+        return <div key={piece.id} className="promotion-sale-piece">
+          <label>
+            <input type="checkbox" checked={selected} onChange={e => togglePiece(piece, e.target.checked)} />
+            <Thumb src={piece.image} />
+            <span>{piece.name}
+              <small>{piece.category}{piece.status === "draft" ? " · Draft" : ""}{selected && multi ? ` · ${picked.length === colours(piece).length ? "All colours" : `${picked.length} of ${colours(piece).length} colours`}` : ""}</small></span>
+            <span className="promotion-sale-price">{selected && percent ? <><s>{cedis(piece.price)}</s> {cedis(discounted(piece.price, percent))}</> : cedis(piece.price)}</span>
+          </label>
+          {selected && multi && <div className="promotion-colours" role="group" aria-label={`${piece.name} colours`}>
+            {colours(piece).map(way => <button type="button" key={way.id} aria-pressed={picked.includes(way.id)} onClick={() => toggleColour(piece, way.id)}>
+              {way.swatch && <i style={{ background: way.swatch }} />}{way.color || way.id}</button>)}
+          </div>}
+        </div>;
+      })}</div>}
+  </div>;
 }

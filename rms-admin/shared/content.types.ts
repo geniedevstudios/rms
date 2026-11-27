@@ -87,8 +87,20 @@ export type PromotionAdvert = {
   image: string;
   imageAlt: string;
 };
+/** A percent off chosen pieces for whole days in Ghana time (YYYY-MM-DD). */
+export type Sale = {
+  id: string;
+  name: string;
+  percent: number;
+  startsOn: string;
+  endsOn: string;
+  /** A piece id covers every colour; "pieceId/colourwayId" covers one colour. */
+  pieces: string[];
+  active: boolean;
+};
 export type Promotions = {
   codes: PromoCode[];
+  sales?: Sale[];
   banner: PromotionAdvert;
   popup: PromotionAdvert;
 };

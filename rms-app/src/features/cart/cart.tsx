@@ -31,7 +31,7 @@ export function Cart() {
               <div className="bag-item-info">
                 <Link to={piecePath(product)}>{product.name}</Link>
                 <p>{pieceLine(item.color || colourway?.color, item.size)}</p>
-                <span><PriceTag price={product.price} productId={product.id} colourwayId={item.colourwayId || colourway?.id} /></span>
+                <span><PriceTag product={product} colourwayId={item.colourwayId || colourway?.id} /></span>
                 <div className="quantity">
                   <button
                     aria-label={`Decrease quantity of ${product.name}`}

@@ -1,7 +1,7 @@
 import { isSizeAvailable, productSizes } from "../shared/product-sizes.mjs";
 import { resolveColourway } from "../shared/colourways.mjs";
 import { quantityCap } from "../shared/stock.mjs";
-import { sale, onSale, unitDiscountCents } from "../shared/sale.mjs";
+import { salePercent, unitDiscountCents, defaultCodePercent, saleWindow, maxSalePercent } from "../shared/sale.mjs";
 
 function check(condition, message) {
   if (!condition) throw Object.assign(new Error(message), { status: 400 });
@@ -17,6 +17,20 @@ export function validatePromotions(promotions, media) {
     check(["percentage", "fixed"].includes(code.type) && Number.isFinite(code.value) && code.value > 0 && code.value <= (code.type === "percentage" ? 99 : 1e7), "Enter a discount greater than zero (percentage discounts are limited to 99%).");
     check(Number.isFinite(code.minimumSpend) && code.minimumSpend >= 0 && code.minimumSpend <= 1e7 && typeof code.active === "boolean", "Enter a valid minimum spend and promo status.");
     check(code.expiresOn === "" || (typeof code.expiresOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(code.expiresOn) && Number.isFinite(Date.parse(code.expiresOn)) && new Date(code.expiresOn).toISOString().startsWith(code.expiresOn)), "Choose a valid expiry date.");
+  }
+  if (promotions.sales !== undefined) {
+    check(Array.isArray(promotions.sales) && promotions.sales.length <= 20, "Keep to 20 sales or fewer.");
+    const ids = new Set();
+    for (const sale of promotions.sales) {
+      check(sale && /^[a-z0-9-]{1,64}$/.test(sale.id) && !ids.has(sale.id), "Each sale needs its own id.");
+      ids.add(sale.id);
+      check(text(sale.name, 80) && sale.name.trim(), "Give each sale a name.");
+      check(Number.isInteger(sale.percent) && sale.percent >= 1 && sale.percent <= maxSalePercent, `Enter a sale percent from 1 to ${maxSalePercent}.`);
+      check(saleWindow(sale), `Choose valid days for ${sale.name.trim()}: the last day can't be before the first.`);
+      check(typeof sale.active === "boolean", "Choose whether each sale is on.");
+      check(Array.isArray(sale.pieces) && sale.pieces.length <= 200 && new Set(sale.pieces).size === sale.pieces.length &&
+        sale.pieces.every((id) => typeof id === "string" && /^[a-z0-9-]{1,96}(\/[a-z0-9-]{1,96})?$/.test(id)), `Choose valid pieces for ${sale.name.trim()}.`);
+    }
   }
   for (const key of ["banner", "popup"]) {
     const ad = promotions[key];
@@ -51,7 +65,7 @@ export function quoteCheckout(published, body, now = Date.now(), { personal = nu
     const way = resolveColourway(piece, item.colourwayId);
     check(way, `That colour is no longer available for ${piece.name}. Please choose another colour or remove it from your bag.`);
     check(isSizeAvailable(way, item.size), `Size ${item.size} is no longer available for ${piece.name}. Please choose another size or remove it from your bag.`);
-    return { productId: piece.id, name: piece.name, image: way.image || piece.image, price: piece.price, quantity: item.quantity, size: item.size, colourwayId: way.id, color: way.color || "" };
+    return { productId: piece.id, name: piece.name, image: way.image || piece.image, price: piece.price, quantity: item.quantity, size: item.size, colourwayId: way.id, color: way.color || "", salePercent: salePercent(piece, way.id, published.promotions, now) };
   });
   const demand = new Map();
   for (const item of items) {
@@ -70,13 +84,13 @@ export function quoteCheckout(published, body, now = Date.now(), { personal = nu
   const promoCode = String(body.promoCode || "").trim().toUpperCase();
   const usePersonal = personalCodePattern.test(promoCode);
   if (usePersonal) checkPersonal(personal, String(email || "").trim().toLowerCase(), now);
-  // A personal code replaces the sale percent on sale pieces; it doesn't add to it.
-  const percent = usePersonal ? personal.percent || sale.codePercent : sale.percent;
+  // A personal code replaces the sale percent on sale pieces (never lowering it); it doesn't add to it.
+  const codePercent = usePersonal ? personal.percent || defaultCodePercent : 0;
   let saleCents = 0;
   for (const item of items) {
-    if (!onSale(item.productId, item.colourwayId, now)) continue;
-    item.sale = true;
-    saleCents += unitDiscountCents(item.price, percent) * item.quantity;
+    if (!item.salePercent) { delete item.salePercent; continue; }
+    if (usePersonal) item.salePercent = Math.max(item.salePercent, codePercent);
+    saleCents += unitDiscountCents(item.price, item.salePercent) * item.quantity;
   }
   if (usePersonal) check(saleCents > 0, "Your code applies to the sale pieces. Add one to your bag to use it.");
   let discountCents = saleCents;

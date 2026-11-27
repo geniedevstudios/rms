@@ -39,7 +39,7 @@ export function ProductCard({ product }: { product: Product }) {
         <div>
           <Link to={piecePath(product)}>{product.name}</Link>
         </div>
-        <p><PriceTag price={product.price} productId={product.id} /></p>
+        <p><PriceTag product={product} /></p>
       </div>
     </article>
   );

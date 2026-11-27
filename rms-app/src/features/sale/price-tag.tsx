@@ -1,16 +1,18 @@
+import { siteContent } from "../../content/content";
 import { useMoney } from "../currency/currency.context";
-import { onSale, sale, salePrice } from "../../shared/sale.mjs";
+import { discounted, salePercent } from "../../shared/sale.mjs";
+import type { Product } from "../../types/product";
 import "./price-tag.css";
 
-/** A piece's price, struck through with the sale price beside it while the December sale runs. */
-export function PriceTag({ price, productId, colourwayId = "", quantity = 1 }: { price: number; productId: string; colourwayId?: string; quantity?: number }) {
+/** A piece's price; during the sale period, the old price struck through with the sale price beside it. */
+export function PriceTag({ product, colourwayId = "", quantity = 1 }: { product: Product; colourwayId?: string; quantity?: number }) {
   const money = useMoney();
-  if (!onSale(productId, colourwayId)) return <>{money(price * quantity)}</>;
+  const percent = salePercent(product, colourwayId, siteContent.promotions);
+  if (!percent) return <>{money(product.price * quantity)}</>;
   return (
     <span className="price-tag">
-      <s aria-label={`Was ${money(price * quantity)}`}>{money(price * quantity)}</s>{" "}
-      <span>{money(salePrice(price, productId, colourwayId) * quantity)}</span>{" "}
-      <small>−{sale.percent}%</small>
+      <s aria-label={`Was ${money(product.price * quantity)}`}>{money(product.price * quantity)}</s>{" "}
+      <span>{money(discounted(product.price, percent) * quantity)}</span>
     </span>
   );
 }
