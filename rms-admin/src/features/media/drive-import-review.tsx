@@ -112,7 +112,7 @@ export function DriveImportReview({
     let failed = 0;
     for (const item of queue) {
       const update = (patch: Partial<Progress>) =>
-        setProgress((all) => ({ ...all, [item.id]: { phase: "queued", pct: 0, ...all[item.id], ...patch } }));
+        setProgress((all) => ({ ...all, [item.id]: { ...(all[item.id] ?? { phase: "queued", pct: 0 }), ...patch } }));
       try {
         let file = item.id === current?.id ? current.file : undefined;
         if (!file) {
