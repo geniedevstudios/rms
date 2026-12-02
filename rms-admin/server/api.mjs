@@ -925,6 +925,9 @@ export function createApi({
       }
       throw new HttpError(404, "Not found.");
     } catch (error) {
+      // Details go to the server log; people only ever see the plain message below.
+      if (!error.status ? error.code !== "ENOENT" : error.status >= 500)
+        console.error("RMS request failed.", req.method, String(req.url).split("?")[0], error?.stack || error);
       if (res.headersSent) return res.destroy();
       send(res, error.status || (error.code === "ENOENT" ? 404 : 500), {
         error: error.status

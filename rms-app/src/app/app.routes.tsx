@@ -142,7 +142,8 @@ export function AppRoutes() {
   return (
     <div className="empty-page">
       <span className="eyebrow">A DIFFERENT DIRECTION</span>
-      <h1>This page has moved.</h1>
+      <h1>We couldn’t find that page.</h1>
+      <p>It may have moved, or the link may be incomplete.</p>
       <Link to="/" className="button dark">
         Return home <ArrowRight size={16} />
       </Link>

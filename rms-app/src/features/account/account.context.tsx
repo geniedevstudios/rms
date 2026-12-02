@@ -1,3 +1,4 @@
+import { readReply } from "../../lib/problem";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type Customer = {
@@ -29,13 +30,7 @@ async function accountRequest(path: string, body?: unknown) {
     headers: body === undefined && path === "" ? undefined : { "Content-Type": "application/json" },
     body: body === undefined && path === "" ? undefined : JSON.stringify(body ?? {}),
   });
-  const data = await response.json();
-  if (!response.ok) {
-    const error = new Error(data.error || "Please try again.") as Error & { verify?: boolean };
-    error.verify = Boolean(data.verify);
-    throw error;
-  }
-  return data;
+  return readReply<{ customer: Customer | null }>(response, "Please try again.");
 }
 
 export function AccountProvider({ children }: { children: ReactNode }) {

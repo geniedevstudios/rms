@@ -1,5 +1,6 @@
 import "./newsletter.styles.css";
 import { useState, type FormEvent } from "react";
+import { problemMessage, readReply } from "../../lib/problem";
 import { Check, ArrowRight } from "lucide-react";
 export function Newsletter() {
   const [done, setDone] = useState(false);
@@ -16,11 +17,10 @@ export function Newsletter() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Please try again.");
+      await readReply(response, "Please try again.");
       setDone(true);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Please try again.");
+      setError(problemMessage(caught, "Please try again."));
     } finally {
       setBusy(false);
     }

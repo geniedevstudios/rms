@@ -140,7 +140,8 @@ export function createShippo(env = process.env, fetchImpl = fetch) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const message = data.detail || data.messages?.[0]?.text || data.error || "";
-      throw new HttpError(502, clean(message, 180) || "Delivery prices could not be checked.");
+      console.error("RMS Shippo request failed.", response.status, clean(message, 180));
+      throw new HttpError(502, "Delivery could not be arranged just now. Please check the address and try again.");
     }
     return data;
   }
@@ -247,8 +248,8 @@ export function createShippo(env = process.env, fetchImpl = fetch) {
         async: false,
       });
       if (data.status === "ERROR") {
-        const message = data.messages?.[0]?.text || "The delivery label could not be bought.";
-        throw new HttpError(502, clean(message, 180));
+        console.error("RMS Shippo label failed.", clean(data.messages?.[0]?.text || "", 180));
+        throw new HttpError(502, "The delivery label could not be bought.");
       }
       return {
         status: data.status === "SUCCESS" ? "bought" : "pending",

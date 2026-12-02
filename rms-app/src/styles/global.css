@@ -397,3 +397,12 @@ main:focus {
     scroll-behavior: auto !important;
   }
 }
+
+/* iPhones zoom the page when a focused field's text is under 16px. Pinch zoom stays available. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

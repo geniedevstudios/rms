@@ -151,6 +151,10 @@ export function createSupabaseWaitlist({
       reference,
       finish: entry.finish,
       offer: saved.offer,
+    }).catch((error) => {
+      // They are already on the list, so a failed email must not read as a failed signup.
+      console.error("The invitation email could not be sent.", error?.message || error);
+      return false;
     });
     // Normally the code only travels by email; the page just learns that one is on its way.
     return {

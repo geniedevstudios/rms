@@ -6,9 +6,13 @@ import "@fontsource/inter/600.css";
 import "@fontsource/playfair-display/400.css";
 import "@fontsource/playfair-display/400-italic.css";
 import "./styles/admin.styles.css";
+import { OfflineNotice, ProblemBoundary } from "./components/problem/problem";
 import App from "./app/app";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <ProblemBoundary full>
+      <App />
+      <OfflineNotice />
+    </ProblemBoundary>
   </React.StrictMode>,
 );

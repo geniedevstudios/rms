@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { CartItem } from "../../types/cart";
+import { readReply } from "../../lib/problem";
 const key = "rms-checkout-followup";
 export function checkoutToken() {
   let token = localStorage.getItem(key);
@@ -18,12 +19,9 @@ export async function followupRequest(path: string, data: unknown) {
     body: JSON.stringify(data),
     keepalive: true,
   });
-  const body = await response.json();
-  if (!response.ok)
-    throw new Error(
-      body.error || "Checkout could not be saved. Please try again.",
-    );
-  return body;
+  // Replies differ by path; callers know their own shape.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return readReply<any>(response, "Checkout could not be saved. Please try again.");
 }
 export function saveCheckout(
   form: HTMLFormElement,

@@ -16,10 +16,8 @@ export function createStorefrontSync(config) {
       updated_at: new Date().toISOString(),
     });
     if (!error) return;
-    const failure = new Error(
-      "The live storefront did not update. " +
-        String(error.message || "Try again.").slice(0, 180),
-    );
+    console.error("RMS storefront sync failed.", error.code || "", error.message || error);
+    const failure = new Error("The live storefront did not update. Please try again shortly.");
     failure.status = 502;
     throw failure;
   };

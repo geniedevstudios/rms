@@ -40,10 +40,18 @@ export function requestPath(url = "/") {
   return current.pathname + current.search;
 }
 
-export function runStudio(req, res) {
-  req.url = requestPath(req.url);
-  return studio()(req, res, () => {
-    res.statusCode = 404;
-    res.end("Not found");
-  });
+function reply(res, status, error) {
+  if (res.headersSent) return res.destroy();
+  res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+  res.end(JSON.stringify({ error }));
+}
+
+export async function runStudio(req, res) {
+  try {
+    req.url = requestPath(req.url);
+    return await studio()(req, res, () => reply(res, 404, "We couldn’t find that."));
+  } catch (error) {
+    console.error("RMS studio could not answer.", error?.stack || error);
+    reply(res, 503, "The studio is unavailable just now. Please try again shortly.");
+  }
 }

@@ -1,3 +1,4 @@
+import { ProblemBoundary } from "../components/problem/problem";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Eye, EyeOff, X, Check, AlertCircle } from "lucide-react";
 import type { AdminState } from "../../shared/content.types";
@@ -68,6 +69,7 @@ function Dashboard({
             </div>
           )}
           <fieldset className="workspace-fields" disabled={busy}>
+            <ProblemBoundary resetKey={page}>
             {current.id === "overview" ? (
               <Overview navigate={navigate} />
             ) : inWebsite ? (
@@ -89,6 +91,7 @@ function Dashboard({
             ) : (
               <Settings localMode={localMode} canInvite={canInvite} />
             )}
+            </ProblemBoundary>
           </fieldset>
           <footer className="workspace-footer">
             <span>RIVERMINDSTYLE</span>

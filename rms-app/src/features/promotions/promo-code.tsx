@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { CartItem } from "../../types/cart";
 import { followupRequest } from "../checkout-followup/checkout-followup";
+import { problemMessage } from "../../lib/problem";
 import { useMoney } from "../currency/currency.context";
 import "./promotions.styles.css";
 
@@ -25,7 +26,7 @@ export function usePromoCode(items: CartItem[], subtotal: number, getEmail: () =
       if (id !== request.current || currentKey.current !== key) return;
       setApplied({ quote: next, key }); setInput(next.promoCode);
     } catch (reason) {
-      if (id === request.current) { setApplied(null); setError((reason as Error).message); }
+      if (id === request.current) { setApplied(null); setError(problemMessage(reason, "The code could not be checked. Please try again.")); }
     } finally { if (id === request.current) setBusy(false); }
   }
   function remove() { request.current++; setApplied(null); setInput(""); setError(""); setBusy(false); }

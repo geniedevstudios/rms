@@ -1,3 +1,4 @@
+import { readReply } from "../../lib/problem";
 import { checkoutToken, followupRequest } from "../checkout-followup/checkout-followup";
 type PaystackPopup = {
   resumeTransaction: (
@@ -78,13 +79,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const payload = (await response.json().catch(() => ({}))) as T & {
-    error?: string;
-  };
-  if (!response.ok) {
-    throw new Error(payload.error || "The payment could not be completed.");
-  }
-  return payload;
+  return readReply<T>(response, "The payment could not be completed. Please try again.");
 }
 
 export function preparePaystack() {
@@ -138,7 +133,8 @@ export async function startPaystack(input: {
         if (settled) return;
         settled = true;
         void followupRequest('/issue',{token:checkoutToken(),reference,reason:'interrupted'}).catch(()=>undefined);
-        reject(new Error(error.message || "Paystack could not open."));
+        console.error("Paystack could not open.", error);
+        reject(new Error("The payment window could not open. Please try again."));
       },
     });
   });
@@ -160,7 +156,8 @@ export function openPaystack(accessCode: string, reference: string) {
       onCancel: () => finish(() => reject(new Error("Payment was not completed."))),
       onError: (error) => {
         showCheckoutFrame();
-        finish(() => reject(new Error(error.message || "Paystack could not open.")));
+        console.error("Paystack could not open.", error);
+        finish(() => reject(new Error("The payment window could not open. Please try again.")));
       },
     });
   });

@@ -39,6 +39,10 @@ const types = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
 };
+const notFound = async (res) => {
+  res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
+  res.end(await readFile(resolve(root, "404.html")).catch(() => "Not found"));
+};
 const rates = new Map();
 const server = createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -112,8 +116,7 @@ const server = createServer(async (req, res) => {
       !pathname.startsWith("/src/") &&
       !pathname.startsWith("/public/")
     ) {
-      res.writeHead(404);
-      return res.end("Not found");
+      return notFound(res);
     }
     const file = resolve(
       root,
@@ -124,8 +127,7 @@ const server = createServer(async (req, res) => {
       !types[extname(file)] ||
       !(await stat(file)).isFile()
     ) {
-      res.writeHead(404);
-      return res.end("Not found");
+      return notFound(res);
     }
     res.writeHead(200, {
       "Content-Type": types[extname(file)],
@@ -134,8 +136,7 @@ const server = createServer(async (req, res) => {
     res.end(req.method === "HEAD" ? undefined : await readFile(file));
   } catch (error) {
     if (error.code === "ENOENT") {
-      res.writeHead(404);
-      res.end("Not found");
+      await notFound(res);
     } else {
       json(error.status || 503, {
         error:

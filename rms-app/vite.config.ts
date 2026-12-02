@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => {
     server: { proxy: {
       "/api/cms/published": { target: env.RMS_CONTENT_ORIGIN || "http://127.0.0.1:5175", changeOrigin: true },
       "/api/cms/checkouts": { target: env.RMS_CONTENT_ORIGIN || "http://127.0.0.1:5175", changeOrigin: true },
+      "/api/cms/shipping": { target: env.RMS_CONTENT_ORIGIN || "http://127.0.0.1:5175", changeOrigin: true },
       "/api/cms/orders": { target: env.RMS_CONTENT_ORIGIN || "http://127.0.0.1:5175", changeOrigin: true },
       "/api/cms/consultations": { target: env.RMS_CONTENT_ORIGIN || "http://127.0.0.1:5175", changeOrigin: true },
       "/api/cms/account": { target: env.RMS_CONTENT_ORIGIN || "http://127.0.0.1:5175", changeOrigin: true },

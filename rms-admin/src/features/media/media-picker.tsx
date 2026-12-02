@@ -1,3 +1,4 @@
+import { problemMessage } from "../../lib/problem";
 import { useRef, useState } from "react";
 import { Upload, Check, ImagePlus, ChevronDown } from "lucide-react";
 import { Modal, Thumb, Empty } from "../../components/ui";
@@ -46,7 +47,7 @@ export function UploadButton({
       for (const file of files) await uploadFile(file);
       notify("Upload complete. Your media is ready to use.");
     } catch (error) {
-      setError((error as Error).message);
+      setError(problemMessage(error));
     } finally {
       setStatus("");
       if (input.current) input.current.value = "";
@@ -61,7 +62,7 @@ export function UploadButton({
       const selection = await chooseDriveFiles(mimeTypes, !onUploaded);
       if (selection?.items.length) setDriveSelection(selection);
     } catch (error) {
-      setError((error as Error).message);
+      setError(problemMessage(error));
     } finally {
       setStatus("");
     }
@@ -107,7 +108,7 @@ export function UploadButton({
                 .then(() => setDriveReady(true))
                 .catch((error: Error) => {
                   if (menu.current) menu.current.open = false;
-                  setError(error.message);
+                  setError(problemMessage(error));
                 });
             }
           }}

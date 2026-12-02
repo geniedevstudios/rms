@@ -40,6 +40,11 @@ async function bodyOf(req) {
   return Buffer.concat(chunks);
 }
 
+function unavailable(res, status) {
+  res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+  res.end(JSON.stringify({ error: "We can’t reach RIVERMINDSTYLE just now. Please try again shortly." }));
+}
+
 export default async function proxyToStudio(req, res) {
   const origin = (
     process.env.RMS_CONTENT_ORIGIN || "https://admin.rivermindstyle.com"
@@ -49,12 +54,27 @@ export default async function proxyToStudio(req, res) {
     if (requestHop.has(key) || value == null) continue;
     headers.set(key, Array.isArray(value) ? value.join(", ") : value);
   }
-  const response = await fetch(origin + targetPath(req.url), {
-    method: req.method,
-    headers,
-    body: await bodyOf(req),
-    redirect: "manual",
-  });
+  const path = targetPath(req.url);
+  let response;
+  let bytes;
+  try {
+    response = await fetch(origin + path, {
+      method: req.method,
+      headers,
+      body: await bodyOf(req),
+      redirect: "manual",
+    });
+    if (req.method !== "HEAD" && response.body) bytes = Buffer.from(await response.arrayBuffer());
+  } catch (error) {
+    console.error("RMS studio could not be reached.", error?.stack || error);
+    return unavailable(res, 502);
+  }
+  // A crashed or missing studio answers with a host error page; shoppers never see it.
+  const json = /\bjson\b/.test(response.headers.get("content-type") || "");
+  if (path.startsWith("/api/") && response.status >= 400 && !json) {
+    console.error("RMS studio sent an unexpected reply.", response.status);
+    return unavailable(res, response.status >= 500 ? response.status : 502);
+  }
   const outgoing = {};
   response.headers.forEach((value, key) => {
     if (key === "set-cookie" || responseHop.has(key)) return;
@@ -63,7 +83,5 @@ export default async function proxyToStudio(req, res) {
   const cookies = typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
   if (cookies.length) outgoing["set-cookie"] = cookies;
   res.writeHead(response.status, outgoing);
-  if (req.method === "HEAD" || !response.body) return res.end();
-  const bytes = Buffer.from(await response.arrayBuffer());
   res.end(bytes);
 }

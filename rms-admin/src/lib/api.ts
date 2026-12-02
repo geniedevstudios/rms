@@ -1,8 +1,10 @@
+import { problemMessage, readReply } from "./problem";
+
 export async function api<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch("/api/cms/" + path, {
+  const response = await reach("/api/cms/" + path, {
     ...options,
     headers: {
       ...(options.body instanceof Blob
@@ -11,10 +13,17 @@ export async function api<T>(
       ...options.headers,
     },
   });
-  const data = await response.json();
-  if (!response.ok)
-    throw new Error(data.error || "Something went wrong. Please try again.");
-  return data;
+  return readReply<T>(response, "Something went wrong. Please try again.");
+}
+
+// Screens show an Error's message as is, so browser wording is replaced here.
+async function reach(url: string, options: RequestInit) {
+  try {
+    return await fetch(url, options);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new Error(problemMessage(error));
+  }
 }
 function legacyUpload(
   file: File,
@@ -38,7 +47,7 @@ function legacyUpload(
       try {
         const data = JSON.parse(xhr.responseText);
         if (xhr.status < 200 || xhr.status >= 300)
-          reject(new Error(data.error));
+          reject(new Error(typeof data.error === "string" ? data.error : "Upload failed. Please try again."));
         else resolve(data.state);
       } catch {
         reject(new Error("Upload failed. Please try again."));
@@ -73,7 +82,7 @@ async function uploadToR2<T>(
     xhr.onerror = () => reject(new Error("Upload interrupted. Please try again."));
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new Error("R2 could not store that file."));
+      else reject(new Error("The file could not be stored. Please try again."));
     };
     xhr.send(file);
   });

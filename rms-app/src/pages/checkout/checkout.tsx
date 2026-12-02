@@ -1,3 +1,4 @@
+import { problemMessage, readReply } from "../../lib/problem";
 import { PriceTag } from "../../features/sale/price-tag";
 import {
   checkoutToken,
@@ -45,6 +46,7 @@ export function Checkout() {
   const { placeOrder } = useOrders();
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
+  const [unconfirmed, setUnconfirmed] = useState<{ reference: string; items: typeof bag } | null>(null);
   const [recoveryNotice, setRecoveryNotice] = useState("");
   const [countries, setCountries] = useState<{ code: string; name: string }[]>([
     { code: "GH", name: "Ghana" },
@@ -92,15 +94,13 @@ export function Checkout() {
           pieces: bag.reduce((sum, item) => sum + item.quantity, 0),
         }),
       });
-      const body = await response.json();
-      if (!response.ok)
-        throw new Error(body.error || "Delivery prices could not be checked.");
+      const body = await readReply<{ rates?: typeof rates }>(response, "Delivery prices could not be checked.");
       const next = Array.isArray(body.rates) ? body.rates : [];
       setRates(next);
       if (!next.length) setShippingError("No carrier can deliver to this address yet.");
     } catch (reason) {
       setShippingError(
-        reason instanceof Error ? reason.message : "Delivery prices could not be checked.",
+        problemMessage(reason, "Delivery prices could not be checked."),
       );
     } finally {
       setQuoting(false);
@@ -156,7 +156,7 @@ export function Checkout() {
         );
       })
       .catch((reason) => {
-        if (!cancelled) setRecoveryNotice(reason.message);
+        if (!cancelled) setRecoveryNotice(problemMessage(reason, "Your saved bag could not be opened."));
       });
     return () => {
       cancelled = true;
@@ -179,7 +179,7 @@ export function Checkout() {
                   "Cart reminders have been stopped for your email.",
                 ),
               )
-              .catch((reason) => setRecoveryNotice(reason.message));
+              .catch((reason) => setRecoveryNotice(problemMessage(reason)));
           }}
         >
           Stop cart reminders
@@ -187,6 +187,30 @@ export function Checkout() {
         <Link to="/shop">Return to the wardrobe</Link>
       </section>
     );
+  // Paystack has taken the payment; only our confirmation is outstanding.
+  const confirmPayment = async (paid: { reference: string; items: typeof bag }) => {
+    const confirmed = await verifyPaystack(paid.reference);
+    const order = placeOrder(paid.items, confirmed.reference, confirmed.email, {
+      total: confirmed.total, subtotal: confirmed.subtotal, discount: confirmed.discount, promoCode: confirmed.promoCode,
+    });
+    if (!order) throw new Error("The order could not be saved.");
+    finishCheckoutFollowup();
+    clearCart();
+    go(`/confirmation/${order.id}`);
+  };
+  const checkAgain = async () => {
+    if (!unconfirmed || paying) return;
+    setPaying(true);
+    setError("");
+    try {
+      await confirmPayment(unconfirmed);
+    } catch (reason) {
+      console.error("Payment confirmation failed.", reason);
+      setError("We still can’t confirm it. Please wait a moment and check again.");
+    } finally {
+      setPaying(false);
+    }
+  };
   const complete = async (form: HTMLFormElement) => {
     if (paying || promo.busy) return;
     const data = new FormData(form);
@@ -197,6 +221,7 @@ export function Checkout() {
     const items = bag.map((item) => ({ ...item }));
     const reference = paymentReference();
     let paymentStarted = false;
+    let paid: { reference: string; items: typeof bag } | null = null;
     setPaying(true);
     setError("");
     try {
@@ -212,29 +237,38 @@ export function Checkout() {
         items,
         reference,
       });
-      const confirmed = await verifyPaystack(paidReference);
-      const order = placeOrder(items, confirmed.reference, confirmed.email, {
-        total: confirmed.total, subtotal: confirmed.subtotal, discount: confirmed.discount, promoCode: confirmed.promoCode,
-      });
-      if (!order) throw new Error("The order could not be saved.");
-      finishCheckoutFollowup();
-      clearCart();
-      go(`/confirmation/${order.id}`);
+      paid = { reference: paidReference, items };
+      await confirmPayment(paid);
     } catch (reason) {
+      if (paid) {
+        console.error("Payment confirmation failed.", reason);
+        setUnconfirmed(paid);
+        return;
+      }
       if (paymentStarted) void followupRequest("/issue", {
         token: checkoutToken(),
         reference,
         reason: "interrupted",
       }).catch(() => undefined);
       setError(
-        reason instanceof Error
-          ? reason.message
-          : "The payment could not be completed.",
+        problemMessage(reason, "The payment could not be completed. Please try again."),
       );
     } finally {
       setPaying(false);
     }
   };
+  if (unconfirmed)
+    return (
+      <section className="empty-page" role="alert">
+        <span className="eyebrow">PAYMENT RECEIVED</span>
+        <h1>We’re confirming your order.</h1>
+        <p>Please don’t pay again. Keep this reference: <strong>{unconfirmed.reference}</strong></p>
+        {error && <p className="form-error">{error}</p>}
+        <button type="button" className="button dark" disabled={paying} onClick={() => void checkAgain()}>
+          {paying ? "Checking…" : "Check again"}
+        </button>
+      </section>
+    );
   if (!bag.length)
     return (
       <div className="empty-page">

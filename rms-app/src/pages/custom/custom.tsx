@@ -1,3 +1,4 @@
+import { problemMessage, readReply } from "../../lib/problem";
 import { mediaSlot } from "../../content/content";
 import "../collection/collection.styles.css";
 import "./custom.styles.css";
@@ -16,6 +17,11 @@ import {
 } from "../../shared/wheel-picker.tsx";
 import { CustomDesignCard } from "./custom-design-card";
 
+type PaidBooking = {
+  reference: string;
+  booking: { name: string; service: string; meeting: string; vision: string; appointment: string };
+};
+
 const services = ["Styling consultation", "Bespoke tailoring"];
 
 function comingDay() {
@@ -29,10 +35,45 @@ export function Custom() {
   const [day, setDay] = useState(comingDay);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState("");
+  const [unconfirmed, setUnconfirmed] = useState<PaidBooking | null>(null);
 
   const scrollTo = (id: string) => (event: { preventDefault: () => void }) => {
     event.preventDefault();
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  // Paystack has taken the payment; only our confirmation is outstanding.
+  const confirmBooking = async ({ reference, booking }: PaidBooking) => {
+    const recorded = await fetch("/api/cms/consultations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reference }),
+    });
+    const saved = await readReply<{ id?: string; fee?: number }>(recorded, "The appointment could not be saved.");
+    const receiptId = saved.id || reference;
+    rememberAppointment({
+      id: receiptId,
+      name: booking.name,
+      service: booking.service,
+      meeting: booking.meeting,
+      appointment: booking.appointment,
+      fee: typeof saved.fee === "number" ? saved.fee : consultationFee,
+      vision: booking.vision || undefined,
+    });
+    go(`/confirmation/${receiptId}`);
+  };
+  const checkAgain = async () => {
+    if (!unconfirmed || sending) return;
+    setSending(true);
+    setProblem("");
+    try {
+      await confirmBooking(unconfirmed);
+    } catch (error) {
+      console.error("Appointment confirmation failed.", error);
+      setProblem("We still can’t confirm it. Please wait a moment and check again.");
+    } finally {
+      setSending(false);
+    }
   };
 
   const book = async (event: FormEvent<HTMLFormElement>) => {
@@ -59,53 +100,47 @@ export function Custom() {
       [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase());
     setSending(true);
     setProblem("");
+    let paid: PaidBooking | null = null;
     try {
       const started = await fetch("/api/cms/consultations/pay", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...booking, id }),
       });
-      const payment = (await started.json().catch(() => ({}))) as {
-        accessCode?: string;
-        reference?: string;
-        error?: string;
-      };
-      if (!started.ok || !payment.accessCode || !payment.reference)
-        throw new Error(payment.error || "Payment could not be started.");
+      const payment = await readReply<{ accessCode?: string; reference?: string }>(
+        started,
+        "Payment could not be started. Please try again.",
+      );
+      if (!payment.accessCode || !payment.reference)
+        throw new Error("Payment could not be started. Please try again.");
       await preparePaystack();
       const reference = await openPaystack(payment.accessCode, payment.reference);
-      const recorded = await fetch("/api/cms/consultations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reference }),
-      });
-      const saved = (await recorded.json().catch(() => ({}))) as {
-        id?: string;
-        fee?: number;
-        error?: string;
-      };
-      if (!recorded.ok) throw new Error(saved.error || "The appointment could not be saved.");
-      const receiptId = saved.id || reference;
-      rememberAppointment({
-        id: receiptId,
-        name: booking.name,
-        service: booking.service,
-        meeting: booking.meeting,
-        appointment: booking.appointment,
-        fee: typeof saved.fee === "number" ? saved.fee : consultationFee,
-        vision: booking.vision || undefined,
-      });
-      go(`/confirmation/${receiptId}`);
+      paid = { reference, booking };
+      await confirmBooking(paid);
     } catch (error) {
-      setProblem(
-        error instanceof Error && error.message
-          ? error.message
-          : "We could not send the request. Try again.",
-      );
+      if (paid) {
+        console.error("Appointment confirmation failed.", error);
+        setUnconfirmed(paid);
+        return;
+      }
+      setProblem(problemMessage(error, "We could not send the request. Try again."));
     } finally {
       setSending(false);
     }
   };
+
+  if (unconfirmed)
+    return (
+      <section className="empty-page" role="alert">
+        <span className="eyebrow">PAYMENT RECEIVED</span>
+        <h1>We’re confirming your appointment.</h1>
+        <p>Please don’t pay again. Keep this reference: <strong>{unconfirmed.reference}</strong></p>
+        {problem && <p className="form-error">{problem}</p>}
+        <button type="button" className="button dark" disabled={sending} onClick={() => void checkAgain()}>
+          {sending ? "Checking…" : "Check again"}
+        </button>
+      </section>
+    );
 
   return (
     <>

@@ -7,11 +7,8 @@ import {
 } from "./consultations.mjs";
 
 function unavailable(error) {
-  return new HttpError(
-    502,
-    "The studio records could not be reached. " +
-      String(error?.message || "Try again.").slice(0, 160),
-  );
+  console.error("RMS records request failed.", error?.code || "", error?.message || error);
+  return new HttpError(502, "The studio records could not be reached. Please try again shortly.");
 }
 
 export function orderRow(order) {

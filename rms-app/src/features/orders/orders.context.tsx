@@ -33,7 +33,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     })
       .then((response) => (response.ok ? response.json() : null))
       .then((rows: { id: string; status: OrderStatus }[] | null) => {
-        if (!rows || cancel) return;
+        if (!Array.isArray(rows) || cancel) return;
         setOrders((current) => {
           let changed = false;
           const next = current.map((order) => {

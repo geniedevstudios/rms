@@ -8,18 +8,26 @@ import "@fontsource/playfair-display/500.css";
 import "@fontsource/playfair-display/600.css";
 import "@fontsource/playfair-display/400-italic.css";
 import "./styles/global.css";
-import { loadPublishedContent, watchPublishedContent } from "./content/content";
+import { ProblemBoundary, ProblemScreen } from "./components/problem/problem";
 import { revealIntro, watchIntro } from "./intro";
 
 watchIntro();
 
 async function mountStorefront() {
-  await loadPublishedContent();
-  watchPublishedContent();
-  const { default: App } = await import("./app/app");
-  ReactDOM.createRoot(document.getElementById("root")!).render(
-    <React.StrictMode><App /></React.StrictMode>,
-  );
+  const root = ReactDOM.createRoot(document.getElementById("root")!);
+  try {
+    const { loadPublishedContent, watchPublishedContent } = await import("./content/content");
+    await loadPublishedContent();
+    watchPublishedContent();
+    const { default: App } = await import("./app/app");
+    root.render(
+      <React.StrictMode><ProblemBoundary full><App /></ProblemBoundary></React.StrictMode>,
+    );
+  } catch (error) {
+    // A dropped connection or a page left open across an update.
+    console.error("RMS could not start.", error);
+    root.render(<ProblemScreen full />);
+  }
   revealIntro();
 }
 void mountStorefront();

@@ -1,3 +1,4 @@
+import { problemMessage } from "../../lib/problem";
 import { useState } from "react";
 import { Search, Trash2, Check, Film, Image } from "lucide-react";
 import { useContent } from "../../app/content.context";
@@ -50,7 +51,7 @@ export function MediaLibrary() {
       notify("Media details saved.");
       setSelected(null);
     } catch (e) {
-      setError((e as Error).message);
+      setError(problemMessage(e));
     } finally {
       setBusy(false);
     }
@@ -66,7 +67,7 @@ export function MediaLibrary() {
       setSelected(null);
       setConfirm(false);
     } catch (e) {
-      setError((e as Error).message);
+      setError(problemMessage(e));
       setConfirm(false);
     } finally {
       setBusy(false);

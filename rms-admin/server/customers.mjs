@@ -33,11 +33,8 @@ function present(row) {
 }
 
 function remoteError(error) {
-  const failure = new HttpError(
-    502,
-    "Your RMS could not be saved. " + String(error?.message || "Try again.").slice(0, 140),
-  );
-  return failure;
+  console.error("RMS customer request failed.", error?.code || "", error?.message || error);
+  return new HttpError(502, "We couldn’t reach your account just now. Please try again shortly.");
 }
 
 export function acceptCustomer(body) {

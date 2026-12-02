@@ -136,9 +136,11 @@ export function setupWaitlist(card, { onReserved, onReset }) {
         }),
         signal: AbortSignal.timeout(12000),
       });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.error || "Unable to reserve. Please try again.");
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result)
+        throw new Error(
+          typeof result?.error === "string" ? result.error : "Unable to reserve. Please try again.",
+        );
       if (result.status === "reserved") {
         show("result", false);
         form.hidden = true;
@@ -164,7 +166,9 @@ export function setupWaitlist(card, { onReserved, onReset }) {
           ? "That took too long. Please try again."
           : failure instanceof TypeError
             ? "Unable to connect. Please try again."
-            : failure.message;
+            : failure.name === "Error"
+              ? failure.message
+              : "Unable to reserve. Please try again.";
     } finally {
       busy = false;
       card.setLocked(step === "result");

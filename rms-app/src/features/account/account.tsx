@@ -1,3 +1,4 @@
+import { problemMessage } from "../../lib/problem";
 import "./account.styles.css";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useWishlist } from "../wishlist/wishlist.context";
@@ -51,7 +52,7 @@ export function Account() {
   const fail = (caught: unknown) => {
     const problem = caught as Error & { verify?: boolean };
     if (problem.verify) return true;
-    setError(problem.message || "Please try again.");
+    setError(problemMessage(caught, "Please try again."));
     return false;
   };
 

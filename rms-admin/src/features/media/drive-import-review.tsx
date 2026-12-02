@@ -1,3 +1,4 @@
+import { problemMessage } from "../../lib/problem";
 import { useEffect, useState } from "react";
 import { Check, FileImage, Plus, Upload, X } from "lucide-react";
 import { Modal } from "../../components/ui";
@@ -84,7 +85,7 @@ export function DriveImportReview({
         setPreview({ id: active, file, url });
       })
       .catch((error: Error) => {
-        if (!controller.signal.aborted) setPreview({ id: active, error: error.message });
+        if (!controller.signal.aborted) setPreview({ id: active, error: problemMessage(error) });
       });
     return () => {
       controller.abort();
@@ -124,7 +125,7 @@ export function DriveImportReview({
         update({ phase: "done", pct: 100 });
       } catch (error) {
         failed++;
-        update({ phase: "error", pct: 0, error: (error as Error).message });
+        update({ phase: "error", pct: 0, error: problemMessage(error) });
       }
     }
 
@@ -157,7 +158,7 @@ export function DriveImportReview({
       const fresh = result.items.filter(({ id }) => !known.has(id));
       if (fresh.length) setItems((list) => [...list, ...fresh.filter(({ id }) => !list.some((item) => item.id === id))]);
     } catch (error) {
-      setImportError((error as Error).message);
+      setImportError(problemMessage(error));
     } finally {
       setAdding(false);
     }
