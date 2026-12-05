@@ -1,6 +1,6 @@
 // Schedules the launch emails for everyone on the waitlist (Ghana time = GMT):
 //   open      "The shop is open"         00:00 on 10 December 2026
-//   reminder  "In case you missed it"    09:00 on 10 December 2026
+//   reminder  "You haven't missed it"   09:00 on 10 December 2026
 // Each person gets their own email so code holders see their personal code.
 //
 // Run from rms-unreleased with the studio's server keys (they can read the waitlist):

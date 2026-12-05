@@ -41,7 +41,7 @@ export function Countdown({ onOpen }: { onOpen: () => void }) {
         <img className="countdown-mark" src="/intro-mark.png" alt="" width="970" height="840" />
         <p className="countdown-name">RIVERMINDSTYLE</p>
         <h1 id="countdown-title" className="countdown-title">
-          The shop opens <em>at midnight.</em>
+          Worth staying <em>up for.</em>
         </h1>
         <div className="countdown-clock" role="timer" aria-live="off">
           {shown.map(([label, value]) => (

@@ -33,13 +33,13 @@ const copy = {
     subject: (offer) => (offer ? `The shop is open. Your ${offer.percent}% code is ready` : "RIVERMINDSTYLE is open"),
   },
   reminder: {
-    eyebrow: "IN CASE YOU MISSED IT",
-    headline: "We opened at midnight.",
+    eyebrow: "THE SHOP IS OPEN",
+    headline: "You haven't missed it.",
     greeting: (first) => (first ? `Good morning, ${first}.` : "Good morning."),
-    body: "RIVERMINDSTYLE is open, and the collection is waiting for you. If you've already shopped with us, thank you.",
+    body: "RIVERMINDSTYLE opened at midnight, and the collection is still waiting for you. If you've already shopped with us, thank you.",
     codeIntro: "Your code is still yours. Enter it at checkout with this email address",
     preview: (offer) => (offer ? `Your ${offer.percent}% code is still waiting for you.` : "The collection is waiting for you."),
-    subject: (offer) => (offer ? `In case you missed it: your ${offer.percent}% code is waiting` : "In case you missed it: RIVERMINDSTYLE is open"),
+    subject: (offer) => (offer ? `You haven't missed it: your ${offer.percent}% code is still waiting` : "You haven't missed it: RIVERMINDSTYLE is open"),
   },
 };
 
