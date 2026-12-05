@@ -34,6 +34,7 @@ export function AvailableSizesField({
 }) {
   const [chosen, setChosen] = useState(sizes);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(sizes, stock));
+  const [everySize, setEverySize] = useState("");
   function emit(nextChosen: string[], nextDraft: Draft) {
     setChosen(nextChosen);
     setDraft(nextDraft);
@@ -62,6 +63,19 @@ export function AvailableSizesField({
     const follow = row.left === "" || row.left === row.made;
     emit(chosen, { ...draft, [size]: { made, left: follow ? made : row.left } });
   }
+  // One number for every size: fills "Made" for each chosen size (all sizes if none are chosen yet).
+  // "Left" follows along unless it has already moved away from "Made" through orders.
+  function applyEverySize() {
+    if (parseQty(everySize) == null) return;
+    const targets = chosen.length ? chosen : [...productSizes];
+    const nextDraft = { ...draft };
+    for (const size of targets) {
+      const row = nextDraft[size] ?? { made: "", left: "" };
+      const follow = row.left === "" || row.left === row.made;
+      nextDraft[size] = { made: everySize, left: follow ? everySize : row.left };
+    }
+    emit(chosen.length ? chosen : targets, nextDraft);
+  }
   return (
     <fieldset className="available-sizes-field">
       <legend>Available sizes</legend>
@@ -70,6 +84,37 @@ export function AvailableSizesField({
           ? "Choose each size you offer, then enter how many you made and how many are left. A paid order reduces what is left."
           : "Choose the sizes customers can order. Leave all unchecked to mark this piece as sold out."}
       </p>
+      {trackStock && (
+        <div className="every-size">
+          <label>
+            Same for every size
+            <input
+              type="number"
+              min="0"
+              max="9999"
+              step="1"
+              inputMode="numeric"
+              enterKeyHint="done"
+              placeholder="e.g. 5"
+              value={everySize}
+              onChange={(event) => setEverySize(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                applyEverySize();
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className="button"
+            disabled={parseQty(everySize) == null}
+            onClick={applyEverySize}
+          >
+            {chosen.length ? `Apply to ${chosen.length} size${chosen.length === 1 ? "" : "s"}` : "Apply to all sizes"}
+          </button>
+        </div>
+      )}
       <div className={`available-sizes-options${trackStock ? " tracks-stock" : ""}`}>
         {chart.map((group) => {
           const on = chosen.includes(group.size);
