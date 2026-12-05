@@ -88,7 +88,7 @@ export function Terms() {
           body: [
             "Placing an order is a request to buy the pieces in your bag at the prices shown, in Ghana cedis.",
             "Payment is taken through Paystack before an order is confirmed.",
-            "Within Ghana, our team will contact you after your order to schedule delivery. Orders abroad ship with the carrier you choose at checkout.",
+            "Our team will contact you after your order to schedule delivery, whether you are in Ghana or abroad.",
           ],
         },
         {
@@ -169,7 +169,7 @@ export function Delivery() {
         {
           heading: "Delivery",
           body: [
-            "Within Ghana, our team will contact you after your order to schedule delivery. Orders abroad ship with the carrier you choose at checkout.",
+            "Our team will contact you after your order to schedule delivery, whether you are in Ghana or abroad.",
             "An order is confirmed once payment is taken through Paystack.",
           ],
         },

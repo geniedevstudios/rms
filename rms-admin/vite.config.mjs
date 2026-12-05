@@ -5,7 +5,6 @@ import { forwardReceivedEmail } from "./api/resend-forward.js";
 import { createApi } from "./server/api.mjs";
 import { r2Config } from "./server/r2.mjs";
 import { calendarConfig } from "./server/calendar.mjs";
-import { createShippo } from "./server/shippo.mjs";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
@@ -35,7 +34,6 @@ export default defineConfig(({ mode }) => {
               },
               email: env.RMS_ADMIN_EMAIL || undefined,
               calendar: calendarConfig(env),
-              shippo: createShippo(env),
               resend:
                 env.RESEND_API_KEY && env.RESEND_FROM
                   ? { apiKey: env.RESEND_API_KEY, from: env.RESEND_FROM }

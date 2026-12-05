@@ -28,7 +28,6 @@ export function saveCheckout(
   items: CartItem[],
   reference?: string,
   promoCode = "",
-  rateId = "",
 ) {
   clearTimeout(pendingDrafts.get(form));
   const data = new FormData(form);
@@ -44,7 +43,6 @@ export function saveCheckout(
       zip: String(data.get("postal-code") || ""),
       country: String(data.get("country") || "GH"),
     },
-    rateId,
     note: String(data.get("note") || ""),
     reminderConsent: data.get("reminderConsent") === "on",
     items,

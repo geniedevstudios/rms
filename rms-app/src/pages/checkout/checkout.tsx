@@ -1,4 +1,4 @@
-import { problemMessage, readReply } from "../../lib/problem";
+import { problemMessage } from "../../lib/problem";
 import { PriceTag } from "../../features/sale/price-tag";
 import {
   checkoutToken,
@@ -52,69 +52,10 @@ export function Checkout() {
     { code: "GH", name: "Ghana" },
   ]);
   const [country, setCountry] = useState("GH");
-  const [rates, setRates] = useState<
-    { id: string; carrier: string; service: string; days: number | null; cedis: number }[]
-  >([]);
-  const [rateId, setRateId] = useState("");
-  const [quoting, setQuoting] = useState(false);
-  const [shippingError, setShippingError] = useState("");
   const abroad = country !== "GH";
-  const selected = rates.find((rate) => rate.id === rateId) || null;
-  const due =
-    (Math.round(promo.total * 100) + Math.round((selected?.cedis || 0) * 100)) / 100;
+  // Our team arranges delivery after the order, so the shopper pays for the pieces alone.
+  const due = promo.total;
   const formRef = useRef<HTMLFormElement>(null);
-  const quoteTimer = useRef<number | undefined>(undefined);
-  const pieceKey = bag.map((item) => `${item.productId}:${item.quantity}`).join("|");
-  async function loadRates(form: HTMLFormElement, code: string) {
-    const data = new FormData(form);
-    const address = {
-      street: String(data.get("street-address") || "").trim(),
-      city: String(data.get("address-level2") || "").trim(),
-      state: String(data.get("address-level1") || "").trim(),
-      zip: String(data.get("postal-code") || "").trim(),
-      country: code,
-    };
-    const name = `${data.get("given-name") || ""} ${data.get("family-name") || ""}`.trim();
-    const phone = String(data.get("tel") || "").trim();
-    const email = String(data.get("email") || "").trim();
-    if (!address.street || !address.city || !address.zip || !name || !phone || !email) return;
-    setQuoting(true);
-    setShippingError("");
-    setRates([]);
-    setRateId("");
-    try {
-      const response = await fetch("/api/cms/shipping/rates", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          phone,
-          email,
-          address,
-          pieces: bag.reduce((sum, item) => sum + item.quantity, 0),
-        }),
-      });
-      const body = await readReply<{ rates?: typeof rates }>(response, "Delivery prices could not be checked.");
-      const next = Array.isArray(body.rates) ? body.rates : [];
-      setRates(next);
-      if (!next.length) setShippingError("No carrier can deliver to this address yet.");
-    } catch (reason) {
-      setShippingError(
-        problemMessage(reason, "Delivery prices could not be checked."),
-      );
-    } finally {
-      setQuoting(false);
-    }
-  }
-  function scheduleRates(form: HTMLFormElement, code = country) {
-    window.clearTimeout(quoteTimer.current);
-    if (code === "GH") return;
-    quoteTimer.current = window.setTimeout(() => void loadRates(form, code), 700);
-  }
-  useEffect(() => {
-    if (!abroad || !formRef.current) return;
-    scheduleRates(formRef.current, country);
-  }, [pieceKey, abroad, country]);
   // Signed-in customers get their email and name filled in. Anything already typed stays.
   useEffect(() => {
     const form = formRef.current;
@@ -126,7 +67,6 @@ export function Checkout() {
     fill("email", customer.email);
     fill("given-name", customer.givenName);
     fill("family-name", customer.familyName);
-    if (abroad) scheduleRates(form, country);
   }, [customer, bag.length > 0]);
   useEffect(() => {
     const query = new URLSearchParams(location.hash.split("?")[1] || "");
@@ -225,8 +165,7 @@ export function Checkout() {
     setPaying(true);
     setError("");
     try {
-      if (abroad && !rateId) throw new Error("Choose a delivery option.");
-      const saved = await saveCheckout(form, items, reference, promo.quote?.promoCode, rateId);
+      const saved = await saveCheckout(form, items, reference, promo.quote?.promoCode);
       if (saved.total !== due)
         throw new Error("The price has changed. Refresh your bag or reapply your promo code before paying.");
       paymentStarted = true;
@@ -294,11 +233,7 @@ export function Checkout() {
         <form
           ref={formRef}
           onBlur={(event) => rememberCheckout(event.currentTarget, bag)}
-          onChange={(event) => {
-            rememberCheckout(event.currentTarget, bag);
-            const code = String(new FormData(event.currentTarget).get("country") || country);
-            scheduleRates(event.currentTarget, code);
-          }}
+          onChange={(event) => rememberCheckout(event.currentTarget, bag)}
           onSubmit={(e) => {
             e.preventDefault();
             void complete(e.currentTarget);
@@ -358,9 +293,6 @@ export function Checkout() {
                 value={country}
                 onChange={(value) => {
                   setCountry(value);
-                  setRates([]);
-                  setRateId("");
-                  setShippingError("");
                 }}
                 options={countries.map((item) => ({ value: item.code, label: item.name }))}
               />
@@ -399,34 +331,6 @@ export function Checkout() {
             />
           </label>
           <h2>03 / Delivery & payment</h2>
-          {abroad ? (
-            <div className="delivery-options">
-              {rates.map((rate) => (
-                <button
-                  type="button"
-                  key={rate.id}
-                  className={`delivery-option${rate.id === rateId ? " is-selected" : ""}`}
-                  onClick={() => setRateId(rate.id)}
-                >
-                  <span>
-                    <strong>{rate.carrier}</strong>
-                    <p>
-                      {rate.service}
-                      {rate.days ? ` · ${rate.days} day${rate.days === 1 ? "" : "s"}` : ""}
-                    </p>
-                  </span>
-                  <strong>{shown(rate.cedis)}</strong>
-                </button>
-              ))}
-              {!rates.length && (
-                <p className="delivery-status">
-                  {quoting
-                    ? "Checking DHL, UPS, and FedEx."
-                    : shippingError || "Add the address to see delivery prices."}
-                </p>
-              )}
-            </div>
-          ) : (
             <div className="demo-delivery">
               <Check size={18} />
               <div>
@@ -434,10 +338,9 @@ export function Checkout() {
                 <p>Our team will contact you to schedule delivery. Pay the order total with Paystack.</p>
               </div>
             </div>
-          )}
           {error && <p className="form-error">{error}</p>}
           <CurrencyNote charge={money(due)} />
-          <button type="submit" className="button dark full" disabled={paying || promo.busy || quoting || (abroad && !rateId)}>
+          <button type="submit" className="button dark full" disabled={paying || promo.busy}>
             {paying ? "Waiting for Paystack" : `Pay ${shown(due)}`}{" "}
             <ArrowRight size={17} />
           </button>
@@ -468,11 +371,7 @@ export function Checkout() {
             <div>
               <span>Delivery</span>
               <span>
-                {abroad
-                  ? selected
-                    ? `${selected.carrier} · ${shown(selected.cedis)}`
-                    : "Choose a carrier"
-                  : "Arranged after order"}
+                Arranged after order
               </span>
             </div>
             <div className="checkout-total">

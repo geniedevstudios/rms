@@ -5,7 +5,7 @@ import { HttpError } from "../content-store.mjs";
 import { serialTask } from "../serial-task.mjs";
 import { buildNotificationMessage } from "./message.mjs";
 import { quoteCheckout, personalCodePattern } from "../promotions.mjs";
-import { countryCode, countryName } from "../shippo.mjs";
+import { countryCode, countryName } from "../countries.mjs";
 import { consultationFee } from "../consultations.mjs";
 import { readJsonIfPresent } from "../studio-db.mjs";
 const HOUR = 3600000;
@@ -82,7 +82,6 @@ export function createNotifications({
   remote = null,
   fetchImpl = fetch,
   now = () => Date.now(),
-  shippo = null,
   offers = null,
 }) {
   const file = resolve(directory, "notifications.json");
@@ -256,8 +255,7 @@ export function createNotifications({
         // Recheck offers before starting payment; initiated payments keep their quoted amount.
         const { published } = await livePublished();
         const current = await price(published, order, order.email);
-        const delivery = Math.round(Number(order.shipping?.cedis || 0) * 100);
-        const total = (Math.round(current.total * 100) + delivery) / 100;
+        const total = current.total;
         if (total !== order.total || now() - order.updated > 15 * 60000)
           throw new HttpError(400, "Your checkout has changed. Review your bag and try again.");
         if (order.total <= 0) throw new HttpError(400, "Add pieces to your bag.");
@@ -323,30 +321,8 @@ export function createNotifications({
           402,
           "Payment has not been confirmed for this order.",
         );
-      let saved = await serial(async () => persistOrder(await read(), order));
+      const saved = await serial(async () => persistOrder(await read(), order));
       await redeemCode(order);
-      if (saved.shipping?.rateId && shippo?.enabled) {
-        try {
-          const label = await shippo.buy(saved.shipping.rateId);
-          saved = { ...saved, shipping: { ...saved.shipping, ...label } };
-        } catch (error) {
-          saved = {
-            ...saved,
-            shipping: {
-              ...saved.shipping,
-              status: "unbought",
-              error: error.status ? error.message : "The delivery label could not be bought.",
-            },
-          };
-        }
-        if (typeof orderBook.update === "function") {
-          try {
-            saved = await orderBook.update(saved);
-          } catch {
-            /* The paid order is already recorded. */
-          }
-        }
-      }
       void service.tick({ deliverOnly: true }).catch(() => {});
       return saved;
     },
@@ -428,19 +404,9 @@ export function createNotifications({
         const quote = await price(published, body, email);
         const destination = body.address || {};
         const code = countryCode(destination.country);
-        let shipping = null;
         if (body.reference && !code) throw new HttpError(400, "Choose a delivery country.");
-        if (code && code !== "GH") {
-          if (!body.reference) {
-            /* A draft can be saved before a carrier is chosen. */
-          } else if (!shippo?.enabled) {
-            throw new HttpError(503, "Delivery prices are not available yet.");
-          } else {
-            shipping = shippo.quoted(body.rateId, destination, quote.items.reduce((sum, item) => sum + item.quantity, 0));
-            if (!shipping) throw new HttpError(400, "Choose a delivery option again.");
-          }
-        }
-        const total = (Math.round(quote.total * 100) + Math.round(Number(shipping?.cedis || 0) * 100)) / 100;
+        // Our team arranges every delivery after the order, so the total is the pieces alone.
+        const total = quote.total;
         if (body.reference && !/^RMS-[A-Z0-9]{8,24}$/.test(body.reference))
           throw new HttpError(400, "Invalid payment reference.");
         if (body.reference && data.checkouts.some(c => c.references?.some(a => a.reference === body.reference)))
@@ -477,7 +443,6 @@ export function createNotifications({
           reminderConsent: body.reminderConsent === true,
           ...quote,
           total,
-          ...(shipping ? { shipping } : {}),
           updated: now(),
           cancelled: false,
         };
@@ -505,7 +470,7 @@ export function createNotifications({
           )
           .forEach((j) => (j.next = now() + 24 * HOUR));
         await write(data);
-        return { saved: true, subtotal: quote.subtotal, discount: quote.discount, total, promoCode: quote.promoCode, delivery: shipping?.cedis || 0 };
+        return { saved: true, subtotal: quote.subtotal, discount: quote.discount, total, promoCode: quote.promoCode };
       });
     },
     recover(token) {

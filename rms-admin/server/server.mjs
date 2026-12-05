@@ -3,12 +3,10 @@ import { resolve } from "node:path";
 import { createApi, serveFile } from "./api.mjs";
 import { r2Config } from "./r2.mjs";
 import { calendarConfig } from "./calendar.mjs";
-import { createShippo } from "./shippo.mjs";
 const api = createApi({
   production: true,
   r2: r2Config(),
   calendar: calendarConfig(),
-  shippo: createShippo(),
   supabase: {
     url: process.env.SUPABASE_URL,
     secret: process.env.SUPABASE_SECRET_KEY,

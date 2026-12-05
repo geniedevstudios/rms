@@ -216,41 +216,16 @@ export function notificationMessage(
       .filter(Boolean)
       .join(", ");
     if (address) lines.push(`Deliver to: ${address}`);
-    if (record.shipping?.carrier)
-      lines.push(
-        `Delivery: ${record.shipping.carrier}${record.shipping.service ? ` · ${record.shipping.service}` : ""} · ${money(record.shipping.cedis)}`,
-      );
-    // Orders in Ghana have no carrier: the team calls to arrange delivery.
-    else if (!admin) lines.push(`Delivery: ${localDelivery}`);
-    if (record.shipping?.trackingNumber)
-      lines.push(
-        `Tracking: ${record.shipping.trackingNumber}${record.shipping.trackingUrl ? ` ${record.shipping.trackingUrl}` : ""}`,
-      );
+    // Our team contacts every customer to arrange delivery.
+    if (!admin) lines.push(`Delivery: ${localDelivery}`);
     if (admin && record.note) lines.push(`Note: ${record.note}`);
     const deliveryNote = admin && record.note ? paragraph(`Note: ${record.note}`) : "";
-    const carrier = record.shipping?.carrier
-      ? paragraph(`Delivery: ${record.shipping.carrier}${record.shipping.service ? ` · ${record.shipping.service}` : ""} · ${money(record.shipping.cedis)}`)
-      : admin ? "" : paragraph(`Delivery: ${localDelivery}`);
-    const tracking = record.shipping?.trackingNumber
-      ? record.shipping.trackingUrl
-        ? `<p style="margin:14px 0 0;font:14px/1.7 Arial,Helvetica,sans-serif;"><a href="${escapeHtml(record.shipping.trackingUrl)}" style="color:#4c2938;">Track ${escapeHtml(record.shipping.trackingNumber)}</a></p>`
-        : paragraph(`Tracking: ${record.shipping.trackingNumber}`)
-      : "";
-    details = `<table role="presentation" width="100%" style="margin-top:22px;"><tr><td style="font:12px Arial;color:#77746d;">TOTAL PAID</td><td align="right" style="font:24px Georgia;color:#4c2938;">${money(record.total)}</td></tr></table>${address || deliveryNote || carrier ? `<div style="margin-top:24px;padding:20px;background:#f7f6f4;text-align:left;">${address ? `<p style="margin:0;font:9px Arial;letter-spacing:2px;color:#8a7d80;">DELIVER TO</p>${paragraph(record.name)}${paragraph(address)}` : ""}${carrier}${tracking}${deliveryNote}</div>` : ""}`;
+    const carrier = admin ? "" : paragraph(`Delivery: ${localDelivery}`);
+    details = `<table role="presentation" width="100%" style="margin-top:22px;"><tr><td style="font:12px Arial;color:#77746d;">TOTAL PAID</td><td align="right" style="font:24px Georgia;color:#4c2938;">${money(record.total)}</td></tr></table>${address || deliveryNote || carrier ? `<div style="margin-top:24px;padding:20px;background:#f7f6f4;text-align:left;">${address ? `<p style="margin:0;font:9px Arial;letter-spacing:2px;color:#8a7d80;">DELIVER TO</p>${paragraph(record.name)}${paragraph(address)}` : ""}${carrier}${deliveryNote}</div>` : ""}`;
   }
   if (kind === "order-on-the-way") {
-    // Abroad: the carrier and tracking link. In Ghana: the team arranges the handover.
-    const shipping = record.shipping;
-    if (shipping?.carrier) lines.push(`Courier: ${shipping.carrier}${shipping.service ? ` · ${shipping.service}` : ""}`);
-    else lines.push(`Delivery: ${localHandover}`);
-    if (shipping?.trackingNumber)
-      lines.push(`Tracking: ${shipping.trackingNumber}${shipping.trackingUrl ? ` ${shipping.trackingUrl}` : ""}`);
-    const tracking = shipping?.trackingNumber
-      ? shipping.trackingUrl
-        ? `<p style="margin:14px 0 0;font:14px/1.7 Arial,Helvetica,sans-serif;"><a href="${escapeHtml(shipping.trackingUrl)}" style="color:#4c2938;">Track ${escapeHtml(shipping.trackingNumber)}</a></p>`
-        : paragraph(`Tracking: ${shipping.trackingNumber}`)
-      : "";
-    details = `<div style="margin-top:24px;padding:20px;background:#f7f6f4;text-align:left;">${paragraph(shipping?.carrier ? `Courier: ${shipping.carrier}${shipping.service ? ` · ${shipping.service}` : ""}` : `Delivery: ${localHandover}`)}${tracking}</div>`;
+    lines.push(`Delivery: ${localHandover}`);
+    details = `<div style="margin-top:24px;padding:20px;background:#f7f6f4;text-align:left;">${paragraph(`Delivery: ${localHandover}`)}</div>`;
   }
   if (kind === "order" && record.discount)
     details = paragraph(`Subtotal: ${money(record.subtotal)} · Discount (${record.promoCode}): −${money(record.discount)}`) + details;
