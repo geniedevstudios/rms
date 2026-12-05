@@ -1,4 +1,5 @@
 import { problemMessage } from "../../lib/problem";
+import { EmailSuggestion } from "../../components/email-suggestion/email-suggestion";
 import { PriceTag } from "../../features/sale/price-tag";
 import {
   checkoutToken,
@@ -56,6 +57,7 @@ export function Checkout() {
   // Our team arranges delivery after the order, so the shopper pays for the pieces alone.
   const due = promo.total;
   const formRef = useRef<HTMLFormElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
   // Signed-in customers get their email and name filled in. Anything already typed stays.
   useEffect(() => {
     const form = formRef.current;
@@ -243,12 +245,14 @@ export function Checkout() {
           <label>
             Email address
             <input
+              ref={emailRef}
               name="email"
               type="email"
               autoComplete="email"
               placeholder="you@example.com"
               required
             />
+            <EmailSuggestion inputRef={emailRef} />
           </label>
           <label className="checkout-reminder">
             <input type="checkbox" name="reminderConsent" /> Email me one

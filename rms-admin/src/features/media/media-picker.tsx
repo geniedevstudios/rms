@@ -1,5 +1,5 @@
 import { problemMessage } from "../../lib/problem";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Upload, Check, ImagePlus, ChevronDown } from "lucide-react";
 import { Modal, Thumb, Empty } from "../../components/ui";
 import { useContent } from "../../app/content.context";
@@ -17,9 +17,13 @@ export function UploadButton({
   kind?: "image" | "video";
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const inputId = useId();
   const menu = useRef<HTMLDetailsElement>(null);
   const [status, setStatus] = useState("");
   const [driveReady, setDriveReady] = useState(false);
+  const [driveFailed, setDriveFailed] = useState(false);
+  // Shown beside the button: the studio's banner sits behind open dialogs and off-screen on phones.
+  const [problem, setProblem] = useState("");
   const [driveSelection, setDriveSelection] = useState<Awaited<ReturnType<typeof chooseDriveFiles>>>(null);
   const { accept, notify, setError } = useContent();
   const images = "image/jpeg,image/png,image/webp,image/gif";
@@ -40,14 +44,22 @@ export function UploadButton({
     onUploaded?.(state.media[0]);
   }
 
+  function fail(error: unknown) {
+    const message = problemMessage(error);
+    setProblem(message);
+    setError(message);
+  }
+
   async function fromDevice(files: FileList | null) {
+    if (menu.current) menu.current.open = false;
     if (!files?.length) return;
     setError("");
+    setProblem("");
     try {
       for (const file of files) await uploadFile(file);
       notify("Upload complete. Your media is ready to use.");
     } catch (error) {
-      setError(problemMessage(error));
+      fail(error);
     } finally {
       setStatus("");
       if (input.current) input.current.value = "";
@@ -57,28 +69,28 @@ export function UploadButton({
   async function fromDrive() {
     if (menu.current) menu.current.open = false;
     setError("");
+    setProblem("");
     setStatus("Opening Google Drive…");
     try {
       const selection = await chooseDriveFiles(mimeTypes, !onUploaded);
       if (selection?.items.length) setDriveSelection(selection);
     } catch (error) {
-      setError(problemMessage(error));
+      fail(error);
     } finally {
       setStatus("");
     }
   }
 
-  function openDevicePicker() {
-    if (menu.current) menu.current.open = false;
-    input.current?.click();
-  }
-
   return (
-    <>
+    <div className="upload-button">
+      {/* Opened by its <label>s, a native tap that phones always honour, rather than a scripted click. */}
       <input
         ref={input}
+        id={inputId}
         type="file"
-        hidden
+        className="visually-hidden"
+        tabIndex={-1}
+        aria-hidden="true"
         multiple={!onUploaded}
         accept={mimeTypes}
         onChange={(event) => void fromDevice(event.target.files)}
@@ -104,12 +116,11 @@ export function UploadButton({
           className="upload-sources"
           onToggle={(event) => {
             if (event.currentTarget.open && !driveReady) {
+              setDriveFailed(false);
+              // A slow or failed Drive load must not take "From your device" away with it.
               void loadDrivePicker()
                 .then(() => setDriveReady(true))
-                .catch((error: Error) => {
-                  if (menu.current) menu.current.open = false;
-                  setError(problemMessage(error));
-                });
+                .catch(() => setDriveFailed(true));
             }
           }}
           onBlur={(event) => {
@@ -129,17 +140,44 @@ export function UploadButton({
             <Upload size={15} /> Upload media <ChevronDown size={14} />
           </summary>
           <div className="upload-source-options">
-            <button type="button" onClick={openDevicePicker}>From your device</button>
-            <button type="button" onClick={() => void fromDrive()} disabled={!driveReady}>Google Drive</button>
+            <label htmlFor={inputId} role="button" tabIndex={0} onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                input.current?.click();
+              }
+            }}>From your device</label>
+            <button type="button" onClick={() => void fromDrive()} disabled={!driveReady}>
+              {driveReady ? "Google Drive" : driveFailed ? "Google Drive couldn’t load" : "Google Drive (loading…)"}
+            </button>
           </div>
         </details>
       ) : (
-        <button type="button" className="button" disabled={Boolean(status)} onClick={openDevicePicker}>
+        <label
+          htmlFor={inputId}
+          role="button"
+          tabIndex={status ? -1 : 0}
+          aria-disabled={Boolean(status)}
+          className={`button${status ? " is-busy" : ""}`}
+          onClick={(event) => {
+            if (status) event.preventDefault();
+          }}
+          onKeyDown={(event) => {
+            if (!status && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              input.current?.click();
+            }
+          }}
+        >
           <Upload size={15} />
           {status || "Upload media"}
-        </button>
+        </label>
       )}
-    </>
+      {problem && (
+        <p className="upload-problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
   );
 }
 export function MediaPicker({

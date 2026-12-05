@@ -16,6 +16,7 @@ import {
   WheelDatePicker,
 } from "../../shared/wheel-picker.tsx";
 import { CustomDesignCard } from "./custom-design-card";
+import { EmailSuggestion } from "../../components/email-suggestion/email-suggestion";
 
 type PaidBooking = {
   reference: string;
@@ -31,6 +32,7 @@ function comingDay() {
 
 export function Custom() {
   const requestId = useRef<string | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
   const signature = useRef("");
   const [day, setDay] = useState(comingDay);
   const [sending, setSending] = useState(false);
@@ -231,7 +233,8 @@ export function Custom() {
               </label>
               <label>
                 Email
-                <input name="email" type="email" required autoComplete="email" />
+                <input ref={emailRef} name="email" type="email" required autoComplete="email" />
+                <EmailSuggestion inputRef={emailRef} />
               </label>
             </div>
             <div className="form-row">

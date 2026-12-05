@@ -1,8 +1,10 @@
 import "./newsletter.styles.css";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { EmailSuggestion } from "../../components/email-suggestion/email-suggestion";
 import { problemMessage, readReply } from "../../lib/problem";
 import { Check, ArrowRight } from "lucide-react";
 export function Newsletter() {
+  const emailRef = useRef<HTMLInputElement>(null);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,6 +49,7 @@ export function Newsletter() {
             <label className="newsletter-input">
               <span className="sr-only">Your email address</span>
               <input
+                ref={emailRef}
                 name="email"
                 type="email"
                 required
@@ -58,6 +61,7 @@ export function Newsletter() {
                 <ArrowRight size={21} />
               </button>
             </label>
+            <EmailSuggestion inputRef={emailRef} />
             {error ? <p className="newsletter-error" role="alert">{error}</p> : null}
             <p className="newsletter-note">
               By joining, you agree to hear from RIVERMINDSTYLE. Unsubscribe

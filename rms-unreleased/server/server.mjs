@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { resolve, extname } from "node:path";
 import { loadEnv } from "./env.mjs";
+import { domainReceivesMail, mailboxMessage } from "./email-domain.mjs";
 import {
   validateEntry,
   createWaitlistStore,
@@ -100,6 +101,7 @@ const server = createServer(async (req, res) => {
         return json(400, {
           error: "Enter your name and a valid email address.",
         });
+      if (!(await domainReceivesMail(entry.email))) return json(400, { error: mailboxMessage });
       const saved = await reserve(entry);
       if (saved.emailed === false)
         console.error("Invitation saved, but the confirmation email was not accepted.");

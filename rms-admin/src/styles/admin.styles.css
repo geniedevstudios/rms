@@ -895,6 +895,35 @@ textarea::placeholder {
 .media-tile:hover {
   border-color: #a0ae8c;
 }
+.upload-button {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  min-width: 0;
+}
+.upload-problem {
+  max-width: 280px;
+  margin: 0;
+  color: #9b2c2c;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: right;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+label.button {
+  cursor: pointer;
+}
+label.button.is-busy {
+  opacity: 0.6;
+  cursor: progress;
+}
 .upload-sources {
   position: relative;
   z-index: 2;
@@ -916,7 +945,10 @@ textarea::placeholder {
   background: #fffdfa;
   box-shadow: 0 6px 20px #242e291a;
 }
-.upload-source-options > button {
+.upload-source-options > button,
+.upload-source-options > label {
+  display: block;
+  cursor: pointer;
   padding: 10px 12px;
   border: 0;
   border-radius: 7px;
@@ -927,8 +959,22 @@ textarea::placeholder {
   white-space: nowrap;
   width: 100%;
 }
-.upload-source-options > button:hover:not(:disabled),
-.upload-source-options > button:focus-visible {
+.upload-source-options > button:focus-visible,
+.upload-source-options > label:focus-visible {
+  background: #f3e4e8;
+}
+.upload-source-options > button:disabled {
+  color: var(--muted, #8a8580);
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .upload-source-options > label:hover,
+  .upload-source-options > button:hover:not(:disabled) {
+    background: #f3e4e8;
+  }
+}
+.upload-source-options > button:active:not(:disabled),
+.upload-source-options > label:active {
   background: #f3e4e8;
 }
 
@@ -1740,6 +1786,17 @@ html.drive-picker-open {
   inset: 50% auto auto 50% !important;
   margin: 0;
   transform: translate(-50%, -50%);
+}
+@media (max-width: 720px) {
+  .drive-picker-open .picker-dialog {
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+  }
+  .drive-picker-open .picker-dialog-content,
+  .drive-picker-open .picker-dialog-content iframe {
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+  }
 }
 .drive-picker-open .picker-dialog-bg {
   position: fixed !important;

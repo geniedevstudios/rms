@@ -152,7 +152,7 @@ export function invitationMessage({ name, reference, finish = "obsidian", offer 
   };
 }
 
-async function readProjectFile(relativeToThisFile) {
+export async function readProjectFile(relativeToThisFile) {
   try {
     return await readFile(fileURLToPath(new URL(relativeToThisFile, import.meta.url)));
   } catch (error) {

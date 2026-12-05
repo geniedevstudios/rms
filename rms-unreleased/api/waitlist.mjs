@@ -1,4 +1,5 @@
 import { validateEntry, createSupabaseWaitlist } from "../server/waitlist.mjs";
+import { domainReceivesMail, mailboxMessage } from "../server/email-domain.mjs";
 
 const rates = new Map();
 
@@ -47,6 +48,7 @@ export default async function handler(req, res) {
   const entry = validateEntry(input);
   if (!entry)
     return res.status(400).json({ error: "Enter your name and a valid email address." });
+  if (!(await domainReceivesMail(entry.email))) return res.status(400).json({ error: mailboxMessage });
   const url = process.env.SUPABASE_URL;
   const apiKey = process.env.SUPABASE_PUBLISHABLE_KEY;
   const resendKey = process.env.RESEND_API_KEY;

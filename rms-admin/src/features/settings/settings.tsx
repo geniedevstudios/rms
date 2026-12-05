@@ -1,5 +1,6 @@
 import { NotificationStatus } from "../notifications/notification-status";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { EmailSuggestion } from "../../components/email-suggestion/email-suggestion";
 import { Download, RotateCcw, ShieldCheck, RefreshCw } from "lucide-react";
 import { useContent } from "../../app/content.context";
 import { api } from "../../lib/api";
@@ -23,6 +24,7 @@ export function Settings({
   const [confirm, setConfirm] = useState<"discard" | "reload" | null>(null);
   const [people, setPeople] = useState<AccessPerson[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
+  const inviteRef = useRef<HTMLInputElement>(null);
   const [accessError, setAccessError] = useState("");
   const [accessNote, setAccessNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -122,6 +124,7 @@ export function Settings({
           >
             <Field label="Email">
               <input
+                ref={inviteRef}
                 required
                 type="email"
                 inputMode="email"
@@ -130,6 +133,7 @@ export function Settings({
                 disabled={sending}
                 onChange={(event) => setInviteEmail(event.target.value)}
               />
+              <EmailSuggestion inputRef={inviteRef} />
             </Field>
             <button className="button" disabled={sending}>
               {sending ? "Sending…" : "Give access"}

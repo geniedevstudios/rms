@@ -1,5 +1,6 @@
 import { ProblemBoundary } from "../components/problem/problem";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { EmailSuggestion } from "../components/email-suggestion/email-suggestion";
 import { ArrowUpRight, Eye, EyeOff, X, Check, AlertCircle } from "lucide-react";
 import type { AdminState } from "../../shared/content.types";
 import { api } from "../lib/api";
@@ -308,6 +309,7 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [initial, setInitial] = useState<AdminState | null>(null);
   const [email, setEmail] = useState("");
+  const emailRef = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -469,6 +471,7 @@ export default function App() {
             <form onSubmit={login}>
               <Field label="Email">
                 <input
+                  ref={emailRef}
                   required
                   autoFocus
                   autoComplete="username"
@@ -477,6 +480,7 @@ export default function App() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
+                <EmailSuggestion inputRef={emailRef} />
               </Field>
               <Field label="Password">
                 <div className="password-field">

@@ -6,6 +6,7 @@ import { useOrders } from "../orders/orders.context";
 import { useAccount } from "./account.context";
 import { Heart, Package, ArrowRight, ArrowLeft } from "lucide-react";
 import { Link } from "../../routing/link";
+import { EmailSuggestion } from "../../components/email-suggestion/email-suggestion";
 
 type AuthMode = "sign-in" | "create";
 
@@ -14,6 +15,7 @@ export function Account() {
   const { orders } = useOrders();
   const { customer, signup, login, verify, resend, logout } = useAccount();
   const [mode, setMode] = useState<AuthMode | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
   const [revealed, setRevealed] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
   const [error, setError] = useState("");
@@ -165,7 +167,8 @@ export function Account() {
               )}
               <label>
                 Email
-                <input name="email" type="email" autoComplete="email" required />
+                <input ref={emailRef} name="email" type="email" autoComplete="email" required />
+                <EmailSuggestion inputRef={emailRef} />
               </label>
               <label>
                 Password

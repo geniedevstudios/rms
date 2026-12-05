@@ -19,6 +19,7 @@ import {
 import { prepareR2Upload, inspectR2Upload, deleteR2Media } from "./r2.mjs";
 import { isR2Media } from "../shared/media-url.mjs";
 import { launched, previewHeader } from "../shared/launch.mjs";
+import { domainReceivesMail, mailboxMessage } from "./email-domain.mjs";
 import {
   createAdminStore,
   normalizeEmail,
@@ -137,6 +138,7 @@ export function createApi({
   worker = true,
   calendar = null,
   previewKey = process.env.RMS_PREVIEW_KEY || "",
+  receivesMail = domainReceivesMail,
 } = {}) {
   const adminEmail = String(email || "").trim().toLowerCase();
   const inviteOwner = "rivermindstyle.operations@gmail.com";
@@ -347,6 +349,13 @@ export function createApi({
       throw new HttpError(400, "Choose a photo from your studio.");
     return { name, image };
   }
+  // New addresses must belong to a domain that accepts mail. Badly formed ones are left to each
+  // form's own check so its usual message shows.
+  async function requireMailbox(email) {
+    const value = typeof email === "string" ? email.trim() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return;
+    if (!(await receivesMail(value))) throw new HttpError(400, mailboxMessage);
+  }
   // Before launch only requests carrying RMS_PREVIEW_KEY may start a payment or place an order.
   function requireLaunch(req) {
     if (launched()) return;
@@ -451,6 +460,7 @@ export function createApi({
         guard(newsletterAttempts, req.socket.remoteAddress, 8);
         if (!newsletter) throw new HttpError(503, "The newsletter is not ready yet.");
         const body = await jsonBody(req);
+        await requireMailbox(body.email);
         return send(res, 200, await newsletter.join(body.email));
       }
       if (path === "/api/cms/account" && req.method === "GET") {
@@ -459,7 +469,9 @@ export function createApi({
       }
       if (path === "/api/cms/account/signup" && req.method === "POST") {
         guard(accountAttempts, req.socket.remoteAddress, 8);
-        return send(res, 200, await requireAccounts().startSignup(await jsonBody(req)));
+        const body = await jsonBody(req);
+        await requireMailbox(body?.email);
+        return send(res, 200, await requireAccounts().startSignup(body));
       }
       if (path === "/api/cms/account/code" && req.method === "POST") {
         guard(accountAttempts, req.socket.remoteAddress, 8);
@@ -500,6 +512,7 @@ export function createApi({
       if (path === "/api/cms/consultations/pay" && req.method === "POST") {
         guard(consultAttempts, req.socket.remoteAddress, 20);
         const booking = acceptConsultation(await jsonBody(req));
+        await requireMailbox(booking.email);
         const existing = await consultations.find(booking.id);
         if (existing?.paid)
           throw new HttpError(400, "This appointment is already requested.");
@@ -539,7 +552,10 @@ export function createApi({
       if (path === "/api/cms/checkouts" && req.method === "POST") {
         requireLaunch(req);
         guard(checkoutAttempts, req.socket.remoteAddress, 120);
-        return send(res, 200, await notifications.checkout(await jsonBody(req)));
+        const body = await jsonBody(req);
+        // Checked when payment starts; quiet draft saves while typing are left alone.
+        if (body?.reference) await requireMailbox(body.email);
+        return send(res, 200, await notifications.checkout(body));
       }
       if (path === "/api/cms/checkouts/quote" && req.method === "POST") {
         guard(checkoutAttempts, req.socket.remoteAddress, 120);
@@ -764,6 +780,7 @@ export function createApi({
       if (path === "/api/cms/admins" && req.method === "POST") {
         requireOwner(session);
         const body = await jsonBody(req);
+        await requireMailbox(body.email);
         const invited = await admins.invite(body.email);
         const link = `${publicOrigin(req)}/#/join/${invited.token}`;
         try {

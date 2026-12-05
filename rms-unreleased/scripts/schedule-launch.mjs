@@ -11,20 +11,15 @@
 //   node --env-file=../rms-admin/.env.local scripts/schedule-launch.mjs --cancel --confirm [--wave reminder]
 //   node --env-file=../rms-admin/.env.local scripts/schedule-launch.mjs --skip-buyers --confirm
 //
-// --wave defaults to "open". --schedule can be run again later: people already scheduled are
-// skipped, so only new sign-ups are added. Run after midnight, "open" sends to new sign-ups
+// --wave defaults to "open". New sign-ups are booked by the waitlist itself as they join
+// (server/waitlist.mjs). --schedule can be run again later: anyone with a launch email already
+// booked in Resend (by this script or by the waitlist) is skipped, so only people missed are added. Run after midnight, "open" sends to new sign-ups
 // straight away; "reminder" is never sent after 9am.
 // --skip-buyers (any time before 9am on the 10th) cancels the reminder for anyone who has
 // already placed a paid order.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
-import { launchAttachments, launchMessage } from "../server/launch-mail.mjs";
-
-const launchAt = "2026-12-10T00:00:00.000Z"; // matches rms-app/src/shared/launch.mjs
-const waves = {
-  open: { at: launchAt, lateSend: true },
-  reminder: { at: "2026-12-10T09:00:00.000Z", lateSend: false },
-};
+import { launchAt, launchAttachments, launchMessage, launchWaves as waves } from "../server/launch-mail.mjs";
 const campaignId = "waitlist-25";
 const previewDir = new URL("../data/launch-previews/", import.meta.url);
 
@@ -103,6 +98,73 @@ async function resend(path, body, idempotencyKey) {
   return reply;
 }
 
+async function resendGet(path) {
+  const response = await fetch(`https://api.resend.com${path}`, { headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}` } });
+  const reply = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`Resend ${path.split("?")[0]}: ${response.status} ${reply.message || JSON.stringify(reply)}`);
+  return reply;
+}
+
+// Resend gives times like "2026-12-10 09:00:00.000000+00".
+const resendTime = (value) => (value ? Date.parse(String(value).replace(" ", "T").replace(/\.(\d{3})\d*/, ".$1").replace(/\+00$/, "Z")) : NaN);
+const live = new Set(["scheduled", "queued", "sent", "delivered", "delivery_delayed", "opened", "clicked"]);
+const isOpenSubject = (subject) => /^The shop is open\b/.test(subject) || subject === "RIVERMINDSTYLE is open";
+
+/**
+ * Launch emails for this wave that Resend already holds, whoever booked them (this script or
+ * the waitlist at sign-up): address -> [{ id, scheduled }]. Cancelled and suppressed ones don't count.
+ */
+async function bookedInResend() {
+  const at = Date.parse(wave.at);
+  const booked = new Map();
+  let after;
+  for (let page = 0; page < 50; page += 1) {
+    const reply = await resendGet(`/emails?limit=100${after ? `&after=${after}` : ""}`);
+    for (const sent of reply.data || []) {
+      if (!live.has(sent.last_event)) continue;
+      const scheduledFor = resendTime(sent.scheduled_at);
+      // "open" sent straight away to a late sign-up has no scheduled time.
+      const lateOpen = waveName === "open" && !sent.scheduled_at && resendTime(sent.created_at) >= at - 120_000 && isOpenSubject(sent.subject || "");
+      if (scheduledFor !== at && !lateOpen) continue;
+      for (const address of [].concat(sent.to || [])) {
+        const key = String(address).trim().toLowerCase();
+        booked.set(key, [...(booked.get(key) || []), { id: sent.id, scheduled: sent.last_event === "scheduled" }]);
+      }
+    }
+    if (!reply.has_more || !reply.data?.length) break;
+    after = reply.data[reply.data.length - 1].id;
+    await wait(300);
+  }
+  return booked;
+}
+
+/** Every still-scheduled email for this wave, from Resend and the ledger: [{ id, email, memberId? }]. */
+async function scheduledEmails(ledger) {
+  const found = new Map();
+  for (const [memberId, entry] of Object.entries(ledger))
+    if (!entry.cancelled && entry.scheduledAt !== "sent now") found.set(entry.emailId, { id: entry.emailId, email: entry.email, memberId });
+  for (const [address, emails] of await bookedInResend())
+    for (const sent of emails) if (sent.scheduled && !found.has(sent.id)) found.set(sent.id, { id: sent.id, email: address });
+  return [...found.values()];
+}
+
+async function cancelEmails(list, ledger, reason) {
+  let cancelled = 0;
+  for (const item of list) {
+    try {
+      await resend(`/emails/${item.id}/cancel`);
+      if (item.memberId) ledger[item.memberId] = { ...ledger[item.memberId], cancelled: true, ...(reason ? { reason } : {}) };
+      cancelled += 1;
+      console.log(`Cancelled ${mask(item.email)}${reason === "ordered" ? " (already ordered)" : ""}`);
+    } catch (error) {
+      console.log(`Could not cancel ${mask(item.email)}: ${error.message}`);
+    }
+    await saveLedger(ledger);
+    await wait(700);
+  }
+  return cancelled;
+}
+
 async function email({ to, name, offer, scheduledAt, idempotencyKey, subjectPrefix = "", kind = waveName }) {
   const message = launchMessage({ name, offer, wave: kind });
   return resend(
@@ -154,20 +216,8 @@ async function main() {
     const orders = await supabase(`orders?select=email&paid=eq.true&placed_at=gte.${launchAt}`);
     const buyers = new Set(orders.map((order) => String(order.email || "").trim().toLowerCase()));
     const ledger = await readLedger();
-    let skipped = 0;
-    for (const [memberId, entry] of Object.entries(ledger)) {
-      if (entry.cancelled || !buyers.has(entry.email.toLowerCase())) continue;
-      try {
-        await resend(`/emails/${entry.emailId}/cancel`);
-        ledger[memberId] = { ...entry, cancelled: true, reason: "ordered" };
-        skipped += 1;
-        console.log(`Skipped ${mask(entry.email)} (already ordered)`);
-      } catch (error) {
-        console.log(`Could not cancel ${mask(entry.email)}: ${error.message}`);
-      }
-      await saveLedger(ledger);
-      await wait(700);
-    }
+    const toCancel = (await scheduledEmails(ledger)).filter((item) => buyers.has(item.email.toLowerCase()));
+    const skipped = await cancelEmails(toCancel, ledger, "ordered");
     console.log(`${skipped} reminder${skipped === 1 ? "" : "s"} cancelled for people who have ordered.`);
     return;
   }
@@ -175,25 +225,21 @@ async function main() {
   if (has("--cancel")) {
     if (!has("--confirm")) throw new Error("Cancelling stops every scheduled launch email. Add --confirm to do it.");
     const ledger = await readLedger();
-    for (const [memberId, entry] of Object.entries(ledger)) {
-      if (entry.cancelled) continue;
-      try {
-        await resend(`/emails/${entry.emailId}/cancel`);
-        ledger[memberId] = { ...entry, cancelled: true };
-        console.log(`Cancelled ${mask(entry.email)}`);
-      } catch (error) {
-        console.log(`Could not cancel ${mask(entry.email)}: ${error.message}`);
-      }
-      await saveLedger(ledger);
-      await wait(700);
-    }
+    const cancelled = await cancelEmails(await scheduledEmails(ledger), ledger);
+    console.log(`${cancelled} "${waveName}" email${cancelled === 1 ? "" : "s"} cancelled.`);
     return;
   }
 
   const people = await recipients();
   const ledger = await readLedger();
-  // Someone cancelled for having ordered is never re-added.
-  const fresh = people.filter((person) => !ledger[person.id] || (ledger[person.id].cancelled && ledger[person.id].reason !== "ordered"));
+  const inResend = await bookedInResend();
+  // Skip anyone already booked in Resend (by this script or the waitlist). Someone cancelled
+  // for having ordered is never re-added.
+  const fresh = people.filter(
+    (person) =>
+      !inResend.has(person.email.trim().toLowerCase()) &&
+      (!ledger[person.id] || (ledger[person.id].cancelled && ledger[person.id].reason !== "ordered")),
+  );
   const withCodes = people.filter((person) => person.offer).length;
   console.log(`"${waveName}" email at ${wave.at} · ${people.length} on the waitlist · ${withCodes} with an unused code · ${people.length - fresh.length} already scheduled · ${fresh.length} to schedule`);
 

@@ -1,4 +1,5 @@
 import { setupReservationNotice } from "../notifications/notifications.js";
+import { suggestEmail } from "../shared/email-suggest.js";
 export function setupWaitlist(card, { onReserved, onReset }) {
   const form = document.querySelector("#waitlist-form");
   const name = form.elements.name;
@@ -10,9 +11,37 @@ export function setupWaitlist(card, { onReserved, onReset }) {
   const heading = document.querySelector("#journey-title");
   const description = document.querySelector("#journey-description");
   const summary = document.querySelector("#reservation-summary");
+  const hint = document.querySelector("#email-suggestion");
+  const hintUse = document.querySelector("#email-suggestion-use");
+  // "Did you mean …?" for mistyped domains. Shown when the field is left, typing pauses,
+  // or the email is saved; saving the same address again keeps it as typed.
+  let offeredFor = "";
+  let hintTimer;
+  function offer() {
+    const suggestion = step === "email" ? suggestEmail(email.value) : "";
+    hint.hidden = !suggestion;
+    hintUse.textContent = suggestion;
+    if (suggestion) offeredFor = email.value.trim();
+    return suggestion;
+  }
+  hintUse.addEventListener("click", () => {
+    email.value = hintUse.textContent;
+    hint.hidden = true;
+    offeredFor = "";
+    card.update(name.value, email.value);
+    email.focus({ preventScroll: true });
+  });
+  email.addEventListener("blur", offer);
+  email.addEventListener("input", () => {
+    clearTimeout(hintTimer);
+    if (suggestEmail(email.value) !== hintUse.textContent) hint.hidden = true;
+    hintTimer = setTimeout(offer, 900);
+  });
   function reset() {
     onReset();
     summary.hidden = true;
+    hint.hidden = true;
+    offeredFor = "";
     card.setLocked(false);
     form.reset();
     card.update("", "");
@@ -108,6 +137,11 @@ export function setupWaitlist(card, { onReserved, onReset }) {
         field.focus({ preventScroll: true });
         return;
       }
+      if (step === "email" && email.value.trim() !== offeredFor && offer()) {
+        email.focus({ preventScroll: true });
+        return;
+      }
+      hint.hidden = true;
       const saved = step;
       show(step === "name" ? "email" : "review");
       document.querySelector("#step-status").textContent =

@@ -20,6 +20,7 @@ type PickerBuilder = {
   setOAuthToken(token: string): PickerBuilder;
   setOrigin(origin: string): PickerBuilder;
   setTitle(title: string): PickerBuilder;
+  setSize(width: number, height: number): PickerBuilder;
   setSelectableMimeTypes(value: string): PickerBuilder;
   enableFeature(feature: string): PickerBuilder;
   setCallback(callback: (result: { action: string; docs?: DriveItem[] }) => void): PickerBuilder;
@@ -95,7 +96,9 @@ function getAccessToken() {
       },
       error_callback: ({ type }) => {
         if (type === "popup_closed") resolve(null);
-        else reject(new Error("Could not open Google sign-in. Allow pop-ups and try again."));
+        else if (type === "popup_failed_to_open") {
+          reject(new Error("Your browser blocked the Google sign-in window. Allow pop-ups for this site (on iPhone: Settings › Safari › Block Pop-ups off), then try again."));
+        } else reject(new Error("Could not open Google sign-in. Please try again."));
       },
     }).requestAccessToken({ prompt: "select_account" });
   });
@@ -120,7 +123,12 @@ export async function chooseDriveFiles(mimeTypes: string, multiple: boolean, exi
     .setDeveloperKey(apiKey)
     .setOAuthToken(token)
     .setOrigin(window.location.origin)
-    .setSelectableMimeTypes(mimeTypes);
+    .setSelectableMimeTypes(mimeTypes)
+    // Google's default is 1051×650, wider than a phone; fit the screen instead.
+    .setSize(
+      Math.max(320, Math.min(1051, window.innerWidth - 16)),
+      Math.max(360, Math.min(650, window.innerHeight - 16)),
+    );
   if (multiple) builder.enableFeature(picker.Feature.MULTISELECT_ENABLED);
 
   const openDialogs = [...document.querySelectorAll<HTMLDialogElement>("dialog:modal")];

@@ -1,9 +1,14 @@
 // Launch emails for everyone on the waitlist, scheduled by scripts/schedule-launch.mjs:
 // "open" at midnight on 10 December and a gentle "reminder" at 9am the same morning.
 // Same look as the invitation (invitation-mail.mjs).
-import { readFile } from "node:fs/promises";
+import { offerDates, readProjectFile } from "./invitation-mail.mjs";
 
-import { offerDates } from "./invitation-mail.mjs";
+// Ghana time = GMT. launchAt matches rms-app/src/shared/launch.mjs.
+export const launchAt = "2026-12-10T00:00:00.000Z";
+export const launchWaves = {
+  open: { at: launchAt, lateSend: true },
+  reminder: { at: "2026-12-10T09:00:00.000Z", lateSend: false },
+};
 
 const site = "https://rivermindstyle.com";
 const instagram = "https://www.instagram.com/rivermindstyle_/";
@@ -136,6 +141,48 @@ export function launchMessage({ name, offer = null, wave = "open" }) {
 
 /** The hero photograph, attached inline exactly as the invitation does. */
 export async function launchAttachments() {
-  const hero = await readFile(new URL("../public/invitation-hero.jpg", import.meta.url));
+  const hero = await readProjectFile("../public/invitation-hero.jpg");
   return [{ filename: "invitation-hero.jpg", content: hero.toString("base64"), content_type: "image/jpeg", content_id: "invitation-hero" }];
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Books both launch emails for someone who joins before launch, so late sign-ups are covered
+ * without re-running scripts/schedule-launch.mjs. Never throws: the sign-up has already worked.
+ * Returns the waves that were booked.
+ */
+export async function bookLaunchEmails({ fetchImpl = fetch, apiKey, from, to, name, offer = null, now = Date.now(), gapMs = 600 }) {
+  // Too close to midnight to schedule; the script's late-send run covers anyone this misses.
+  if (now >= Date.parse(launchAt) - 120_000) return [];
+  const booked = [];
+  let attachments;
+  try {
+    attachments = await launchAttachments();
+  } catch (error) {
+    console.error("Launch emails not booked: the hero image could not be read.", error?.message || error);
+    return booked;
+  }
+  for (const [wave, { at }] of Object.entries(launchWaves)) {
+    const message = launchMessage({ name, offer, wave });
+    const send = () =>
+      fetchImpl("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: [to], subject: message.subject, html: message.html, text: message.text, attachments, scheduled_at: at }),
+      });
+    try {
+      await pause(gapMs); // Resend allows a few requests a second; the invitation just went out.
+      let response = await send();
+      if (response.status === 429) {
+        await pause(1200);
+        response = await send();
+      }
+      if (response.ok) booked.push(wave);
+      else console.error(`The ${wave} launch email was not booked (${response.status}).`);
+    } catch (error) {
+      console.error(`The ${wave} launch email was not booked.`, error?.message || error);
+    }
+  }
+  return booked;
 }

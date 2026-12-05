@@ -2,6 +2,7 @@ import { mkdir, readFile, appendFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { sendInvitation } from "./invitation-mail.mjs";
+import { bookLaunchEmails } from "./launch-mail.mjs";
 export function validateEntry(input) {
   if (
     !input ||
@@ -96,6 +97,7 @@ export function createSupabaseWaitlist({
   resendKey,
   from,
   fetchImpl = fetch,
+  now = () => Date.now(),
 }) {
   const headers = { apikey: apiKey, "Content-Type": "application/json" };
   const row = (entry, reference) => ({
@@ -155,6 +157,17 @@ export function createSupabaseWaitlist({
       // They are already on the list, so a failed email must not read as a failed signup.
       console.error("The invitation email could not be sent.", error?.message || error);
       return false;
+    });
+    // Everyone who joins before launch also gets the "shop is open" email at midnight
+    // and the 9am reminder, booked now so nothing has to be re-run later.
+    await bookLaunchEmails({
+      fetchImpl,
+      apiKey: resendKey,
+      from,
+      to: entry.email,
+      name: entry.name,
+      offer: saved.offer,
+      now: now(),
     });
     // Normally the code only travels by email; the page just learns that one is on its way.
     return {
