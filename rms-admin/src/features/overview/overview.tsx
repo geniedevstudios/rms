@@ -14,17 +14,17 @@ import { PageHeading, formatDate } from "../../components/ui";
 import { Revenue } from "../revenue/revenue";
 import { InventoryNotice } from "./inventory-notice";
 import { inventoryNotices } from "./inventory";
+import { Attention, type AttentionConsultation, type AttentionOrder } from "./attention";
 import {
   money,
   validRevenueOrders,
   type PaidOrder,
 } from "../revenue/revenue.model";
-type Consultation = { id: string; status?: string };
 
 export function Overview({ navigate }: { navigate: (page: string) => void }) {
   const { state, content, pending } = useContent();
-  const [orders, setOrders] = useState<PaidOrder[]>([]);
-  const [consultations, setConsultations] = useState<Consultation[]>([]);
+  const [orders, setOrders] = useState<(PaidOrder & AttentionOrder)[]>([]);
+  const [consultations, setConsultations] = useState<AttentionConsultation[]>([]);
   const [revenueOpen, setRevenueOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [ordersLoading, setOrdersLoading] = useState(true);
@@ -45,7 +45,7 @@ export function Overview({ navigate }: { navigate: (page: string) => void }) {
     let stop = false;
     setOrdersLoading(true);
     setOrdersError("");
-    void api<PaidOrder[]>("orders")
+    void api<(PaidOrder & AttentionOrder)[]>("orders")
       .then((next) => {
         if (!stop) setOrders(next);
       })
@@ -56,7 +56,7 @@ export function Overview({ navigate }: { navigate: (page: string) => void }) {
       .finally(() => {
         if (!stop) setOrdersLoading(false);
       });
-    void api<Consultation[]>("consultations")
+    void api<AttentionConsultation[]>("consultations")
       .then((next) => {
         if (!stop) setConsultations(next);
       })
@@ -128,44 +128,13 @@ export function Overview({ navigate }: { navigate: (page: string) => void }) {
           </small>
         </button>
       </div>
-      <section className="panel next-panel overview-band">
-        <span className="eyebrow">MAKE ROOM FOR WHAT’S NEXT</span>
-        <h2>A fresh point of view.</h2>
-        <p>
-          New imagery. A story worth telling. Bring your next chapter into
-          focus.
-        </p>
-        <button className="quick-action" onClick={() => navigate("media")}>
-          <span className="action-icon">
-            <ShoppingBag size={19} />
-          </span>
-          <span>
-            <strong>Refresh your imagery</strong>
-            <small>Upload photographs and films</small>
-          </span>
-          <ArrowUpRight size={17} />
-        </button>
-        <button className="quick-action" onClick={() => navigate("journal")}>
-          <span className="action-icon">
-            <Calendar size={19} />
-          </span>
-          <span>
-            <strong>Tell a new story</strong>
-            <small>Write for the RMS journal</small>
-          </span>
-          <ArrowUpRight size={17} />
-        </button>
-        <button className="quick-action" onClick={() => navigate("products")}>
-          <span className="action-icon">
-            <Package size={19} />
-          </span>
-          <span>
-            <strong>Consider the collection</strong>
-            <small>Manage your pieces</small>
-          </span>
-          <ArrowUpRight size={17} />
-        </button>
-      </section>
+      <Attention
+        orders={orders}
+        consultations={consultations}
+        sales={content.promotions?.sales ?? []}
+        loading={ordersLoading}
+        navigate={navigate}
+      />
       <div className="overview-lower">
         <section className="panel">
           <div className="panel-heading">

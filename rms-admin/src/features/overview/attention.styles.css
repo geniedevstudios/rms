@@ -1,0 +1,169 @@
+.attention {
+  margin-bottom: 27px;
+}
+.attention-shop {
+  margin: 0 25px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #f0e4e6cc;
+  color: #684050;
+  font-size: 11px;
+}
+.attention-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 32px;
+  padding: 22px 25px 14px;
+}
+.attention-group {
+  min-width: 0;
+}
+.attention-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+}
+.attention-count {
+  min-width: 22px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #f0e4e6;
+  color: #765362;
+  font-size: 9px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.attention-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 0;
+  border: 0;
+  border-top: 1px solid #eee3e6;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.attention-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #decbd2;
+  background: #fff4;
+  color: #a37d90;
+  transition: background-color 160ms ease-out;
+}
+.attention-main,
+.attention-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.attention-main {
+  flex: 1;
+}
+.attention-side {
+  align-items: flex-end;
+  flex: none;
+}
+.attention-main strong,
+.attention-side strong {
+  overflow: hidden;
+  color: #684050;
+  font-size: 11px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attention-main small {
+  overflow: hidden;
+  color: #a78e99;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attention-step {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #f4f1ea;
+  color: #8a8a78;
+  font-size: 8.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+/* Paid and untouched: the team still needs to act. */
+.attention-step.is-confirmed {
+  background: #f6e3e7;
+  color: #8c4a63;
+}
+.attention-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: #8c6577;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.attention-empty {
+  margin: 0;
+  padding: 14px 0;
+  border-top: 1px solid #eee3e6;
+  color: #a78e99;
+  font-size: 10px;
+}
+.attention-clear {
+  display: flex;
+  gap: 12px;
+  padding: 22px 25px 27px;
+  color: #9b7b89;
+}
+.attention-clear svg {
+  flex: none;
+  margin-top: 1px;
+}
+.attention-clear strong {
+  color: #684050;
+  font-size: 11px;
+  font-weight: 500;
+}
+.attention-clear p {
+  margin: 6px 0 0;
+  font-size: 10px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .attention-row:hover .attention-icon {
+    background: #f0e4e6;
+  }
+  .attention-row:hover .attention-main strong {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+@media (max-width: 900px) {
+  .attention-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+@media (max-width: 640px) {
+  .attention-shop {
+    margin: 0 18px;
+  }
+  .attention-columns,
+  .attention-clear {
+    padding-inline: 18px;
+  }
+}

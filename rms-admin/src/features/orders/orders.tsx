@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { Modal, PageHeading, Thumb } from "../../components/ui";
 import { SelectMenu } from "../../components/select-menu/select-menu";
+import { openOrderKey } from "../overview/attention";
 
 type OrderStatus = "confirmed" | "preparing" | "courier" | "on-the-way" | "delivered";
 
@@ -63,6 +64,12 @@ export function StudioOrders() {
         if (!stop) {
           setOrders(next);
           setProblem("");
+          // An order chosen on the overview opens straight away.
+          const wanted = sessionStorage.getItem(openOrderKey);
+          if (wanted) {
+            sessionStorage.removeItem(openOrderKey);
+            if (next.some((order) => order.id === wanted)) setOpenId(wanted);
+          }
         }
       } catch (reason) {
         if (!stop)
