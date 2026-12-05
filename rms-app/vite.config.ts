@@ -19,6 +19,7 @@ export default defineConfig(({ mode }) => {
       paystackApi(env.PAYSTACK_SECRET_KEY, env.RMS_CONTENT_ORIGIN || "http://127.0.0.1:5175"),
     ],
     server: { proxy: {
+      "/api/cms/preview": { target: env.RMS_CONTENT_ORIGIN || "http://127.0.0.1:5175", changeOrigin: true },
       "/api/cms/published": { target: env.RMS_CONTENT_ORIGIN || "http://127.0.0.1:5175", changeOrigin: true },
       "/api/cms/checkouts": { target: env.RMS_CONTENT_ORIGIN || "http://127.0.0.1:5175", changeOrigin: true },
       "/api/cms/shipping": { target: env.RMS_CONTENT_ORIGIN || "http://127.0.0.1:5175", changeOrigin: true },

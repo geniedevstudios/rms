@@ -18,6 +18,7 @@ import {
 } from "./content-store.mjs";
 import { prepareR2Upload, inspectR2Upload, deleteR2Media } from "./r2.mjs";
 import { isR2Media } from "../shared/media-url.mjs";
+import { launched, previewHeader } from "../shared/launch.mjs";
 import {
   createAdminStore,
   normalizeEmail,
@@ -136,6 +137,7 @@ export function createApi({
   worker = true,
   calendar = null,
   shippo = null,
+  previewKey = process.env.RMS_PREVIEW_KEY || "",
 } = {}) {
   const adminEmail = String(email || "").trim().toLowerCase();
   const inviteOwner = "rivermindstyle.operations@gmail.com";
@@ -346,6 +348,15 @@ export function createApi({
       throw new HttpError(400, "Choose a photo from your studio.");
     return { name, image };
   }
+  // Before launch only requests carrying RMS_PREVIEW_KEY may start a payment or place an order.
+  function requireLaunch(req) {
+    if (launched()) return;
+    const key = previewKey;
+    const sent = req.headers[previewHeader];
+    const hash = (value) => createHash("sha256").update(String(value)).digest();
+    if (key.length >= 12 && typeof sent === "string" && timingSafeEqual(hash(sent), hash(key))) return;
+    throw new HttpError(403, "The shop opens at midnight on 10 December.");
+  }
   return async function api(
     req,
     res,
@@ -399,10 +410,15 @@ export function createApi({
         });
         return res.end();
       }
+      if (path === "/api/cms/preview" && req.method === "GET") {
+        requireLaunch(req);
+        return send(res, 200, { ok: true });
+      }
       if (path === "/api/cms/published" && req.method === "GET") {
         return send(res, 200, await store.readPublished());
       }
       if (path === "/api/cms/orders" && req.method === "POST") {
+        requireLaunch(req);
         const clear = guard(orderAttempts, req.socket.remoteAddress, 20);
         const saved = await notifications.order(acceptOrder(await jsonBody(req)));
         clear();
@@ -527,6 +543,7 @@ export function createApi({
         return send(res, 200, { rates: await shippo.rates(await jsonBody(req)) });
       }
       if (path === "/api/cms/checkouts" && req.method === "POST") {
+        requireLaunch(req);
         guard(checkoutAttempts, req.socket.remoteAddress, 120);
         return send(res, 200, await notifications.checkout(await jsonBody(req)));
       }
@@ -535,6 +552,7 @@ export function createApi({
         return send(res, 200, await notifications.quote(await jsonBody(req)));
       }
       if (path === "/api/cms/checkouts/initialize" && req.method === "POST") {
+        requireLaunch(req);
         guard(checkoutAttempts, req.socket.remoteAddress, 120);
         const body = await jsonBody(req);
         return send(res, 200, await notifications.initialize(body.token, body.reference));
@@ -660,11 +678,18 @@ export function createApi({
         const body = await jsonBody(req);
         if (!orderStatuses.includes(body?.status))
           throw new HttpError(400, "Choose a step on the order.");
-        return send(
-          res,
-          200,
-          await orderBook.setStatus(orderMatch[1], body.status),
-        );
+        const [before] = await orderBook.statuses([orderMatch[1]]);
+        const saved = await orderBook.setStatus(orderMatch[1], body.status);
+        // Tell the customer when the courier is on the way and when it arrives. Each email goes once per order.
+        if (
+          notificationsConfig.orderStepEmails &&
+          before?.status !== body.status &&
+          (body.status === "on-the-way" || body.status === "delivered")
+        )
+          await notifications.event(`order-${body.status}`, saved).catch((error) =>
+            console.error("RMS could not queue the order update email.", error?.message || error),
+          );
+        return send(res, 200, saved);
       }
       if (path === "/api/cms/consultations" && req.method === "GET")
         return send(res, 200, await consultations.list());

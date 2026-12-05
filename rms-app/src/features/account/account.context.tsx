@@ -78,6 +78,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }
 
+/** Up to two letters for the account button: given and family name, or the email. */
+export function customerInitials(customer: Customer) {
+  const first = (text: string) => Array.from(text.trim())[0] ?? "";
+  const letters = first(customer.givenName) + first(customer.familyName);
+  return (letters || first(customer.email)).toLocaleUpperCase();
+}
+
 export function useAccount() {
   const context = useContext(AccountContext);
   if (!context) throw new Error("useAccount must be used inside AccountProvider");

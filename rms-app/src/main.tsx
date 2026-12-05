@@ -13,9 +13,22 @@ import { revealIntro, watchIntro } from "./intro";
 
 watchIntro();
 
+async function mountCountdown(root: ReactDOM.Root) {
+  const { Countdown } = await import("./features/launch/countdown");
+  root.render(
+    <React.StrictMode><Countdown onOpen={() => window.location.reload()} /></React.StrictMode>,
+  );
+}
+
 async function mountStorefront() {
   const root = ReactDOM.createRoot(document.getElementById("root")!);
   try {
+    const { shopOpen } = await import("./features/launch/preview");
+    if (!(await shopOpen())) {
+      await mountCountdown(root);
+      revealIntro();
+      return;
+    }
     const { loadPublishedContent, watchPublishedContent } = await import("./content/content");
     await loadPublishedContent();
     watchPublishedContent();

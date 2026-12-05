@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => {
                 server.httpServer?.once("close", () => clearInterval(timer));
               },
               notificationsConfig: notificationConfig(env),
+              previewKey: env.RMS_PREVIEW_KEY || "",
               password: env.RMS_ADMIN_PASSWORD || undefined,
               supabase: {
                 url: env.SUPABASE_URL,

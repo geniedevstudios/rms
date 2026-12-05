@@ -3,7 +3,7 @@ import { api } from "../../lib/api";
 import { Modal, PageHeading, Thumb } from "../../components/ui";
 import { SelectMenu } from "../../components/select-menu/select-menu";
 
-type OrderStatus = "confirmed" | "preparing" | "courier" | "delivered";
+type OrderStatus = "confirmed" | "preparing" | "courier" | "on-the-way" | "delivered";
 
 type StudioOrder = {
   id: string;
@@ -43,6 +43,7 @@ const stages: { id: OrderStatus; label: string }[] = [
   { id: "confirmed", label: "Payment confirmed" },
   { id: "preparing", label: "Preparing" },
   { id: "courier", label: "With the courier" },
+  { id: "on-the-way", label: "Courier on the way" },
   { id: "delivered", label: "Delivered" },
 ];
 

@@ -430,8 +430,8 @@ export function Checkout() {
             <div className="demo-delivery">
               <Check size={18} />
               <div>
-                <strong>Delivery · Complimentary</strong>
-                <p>Pay the order total with Paystack.</p>
+                <strong>Delivery · Arranged after your order</strong>
+                <p>Our team will contact you to schedule delivery. Pay the order total with Paystack.</p>
               </div>
             </div>
           )}
@@ -472,7 +472,7 @@ export function Checkout() {
                   ? selected
                     ? `${selected.carrier} · ${shown(selected.cedis)}`
                     : "Choose a carrier"
-                  : "Complimentary"}
+                  : "Arranged after order"}
               </span>
             </div>
             <div className="checkout-total">

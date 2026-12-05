@@ -5,6 +5,7 @@ import { useRoute } from "../../routing/use-route";
 import { useCart } from "../../features/cart/cart.context";
 import { useWishlist } from "../../features/wishlist/wishlist.context";
 import { useDialogs } from "../dialogs/dialogs.context";
+import { customerInitials, useAccount } from "../../features/account/account.context";
 import { Link } from "../../routing/link";
 import { shopCategories } from "../../data/products";
 import { collections } from "../../data/collections";
@@ -83,6 +84,7 @@ export function Header() {
   const { count } = useCart();
   const { saved } = useWishlist();
   const { openDialog } = useDialogs();
+  const { customer } = useAccount();
   const arrivals = newArrivals();
   const headerRef = useRef<HTMLElement>(null);
   const [away, setAway] = useState(false);
@@ -234,10 +236,10 @@ export function Header() {
             </button>
             <button
               className="icon-button desktop-action"
-              aria-label="Your account"
+              aria-label={customer ? `Your account, signed in as ${customer.givenName || customer.email}` : "Your account"}
               onClick={() => openDialog({ type: "account" })}
             >
-              <UserRound />
+              {customer ? <span className="account-initials" aria-hidden="true">{customerInitials(customer)}</span> : <UserRound />}
             </button>
             <button
               className="icon-button bag-button"

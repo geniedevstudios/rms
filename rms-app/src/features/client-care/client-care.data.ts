@@ -11,7 +11,7 @@ export const clientCareContent: Record<
   "Delivery & returns": {
     title: "Every detail, considered.",
     paragraphs: [
-      "Delivery is complimentary.",
+      "Within Ghana, our team will contact you after your order to schedule delivery. Orders abroad ship with the carrier you choose at checkout.",
       "Orders are paid through Paystack before they are confirmed.",
     ],
   },

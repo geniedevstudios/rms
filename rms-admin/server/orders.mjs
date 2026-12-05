@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { HttpError } from "./content-store.mjs";
 import { readJsonIfPresent } from "./studio-db.mjs";
 
-export const orderStatuses = ["confirmed", "preparing", "courier", "delivered"];
+export const orderStatuses = ["confirmed", "preparing", "courier", "on-the-way", "delivered"];
 
 function clip(value, max) {
   const clean = typeof value === "string" ? value.trim() : "";

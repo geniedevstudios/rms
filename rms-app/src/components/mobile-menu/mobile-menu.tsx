@@ -2,6 +2,7 @@ import "./mobile-menu.styles.css";
 import { useState, type ReactNode } from "react";
 import { useWishlist } from "../../features/wishlist/wishlist.context";
 import { useDialogs } from "../dialogs/dialogs.context";
+import { customerInitials, useAccount } from "../../features/account/account.context";
 import { Link } from "../../routing/link";
 import { shopCategories } from "../../data/products";
 import { collections } from "../../data/collections";
@@ -58,6 +59,7 @@ function MenuGroup({
 export function MobileMenu() {
   const { saved } = useWishlist();
   const { openDialog } = useDialogs();
+  const { customer } = useAccount();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (id: string) => setOpen((current) => (current === id ? null : id));
   const arrivals = newArrivals();
@@ -168,7 +170,7 @@ export function MobileMenu() {
           className="menu-pill"
           onClick={() => openDialog({ type: "account" })}
         >
-          <UserRound size={16} />
+          {customer ? <span className="account-initials" aria-hidden="true">{customerInitials(customer)}</span> : <UserRound size={16} />}
           <span>Your RMS</span>
           <ArrowRight size={16} />
         </button>

@@ -40,6 +40,12 @@ export function notificationConfig(env = process.env) {
       "consultation-rescheduled":
         env.RESEND_CONSULTATION_FROM ||
         "RIVERMINDSTYLE <consultation@rivermindstyle.com>",
+      "order-on-the-way":
+        env.RESEND_ORDERS_FROM ||
+        "RIVERMINDSTYLE <orders@rivermindstyle.com>",
+      "order-delivered":
+        env.RESEND_ORDERS_FROM ||
+        "RIVERMINDSTYLE <orders@rivermindstyle.com>",
       failed:
         env.RESEND_PAYMENTS_FROM ||
         "RIVERMINDSTYLE <payments@rivermindstyle.com>",
@@ -61,6 +67,8 @@ export function notificationConfig(env = process.env) {
       publicUrl(env.RMS_STOREFRONT_URL) && publicUrl(env.RMS_ADMIN_URL),
     paystackSecret: env.PAYSTACK_SECRET_KEY,
     enabled: env.RMS_EMAIL_AUTOMATION_ENABLED !== "false",
+    // Courier-on-the-way and delivered emails stay off until this is set to "true".
+    orderStepEmails: env.RMS_ORDER_STATUS_EMAILS === "true",
   };
 }
 function emptyNotifications() {
@@ -140,7 +148,7 @@ export function createNotifications({
         continue;
       if (
         audience === "admin" &&
-        (kind === "consultation-confirmed" || kind === "consultation-rescheduled")
+        (kind === "consultation-confirmed" || kind === "consultation-rescheduled" || kind === "order-on-the-way" || kind === "order-delivered")
       )
         continue;
       const to = audience === "admin" ? config.adminEmail : record.email;

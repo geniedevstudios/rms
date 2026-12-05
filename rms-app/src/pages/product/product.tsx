@@ -79,7 +79,7 @@ export function ProductPage({ product }: { product: Product }) {
                 Delivery & returns <Plus size={14} />
               </summary>
               <p>
-                Delivery is complimentary. Payment is taken through Paystack.
+                Our team will contact you after your order to schedule delivery. Payment is taken through Paystack.
               </p>
             </details>
           </div>

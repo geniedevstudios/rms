@@ -21,6 +21,11 @@ const stages: { id: OrderStatus; label: string; note: string }[] = [
     note: "Your order has been handed to the courier.",
   },
   {
+    id: "on-the-way",
+    label: "Courier on the way",
+    note: "A courier is bringing your order to you.",
+  },
+  {
     id: "delivered",
     label: "Delivered",
     note: "Your order has arrived.",

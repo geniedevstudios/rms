@@ -8,6 +8,10 @@ export const escapeHtml = (value) =>
   );
 const money = (value) =>
   `GH₵ ${Number(value || 0).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const localDelivery = "Our team will contact you to schedule delivery.";
+const localHandover = "Arriving at the time arranged with our team.";
+// Customer-only emails when the studio moves an order along.
+const orderStepMail = (kind) => kind === "order-on-the-way" || kind === "order-delivered";
 const consultationMail = (kind) =>
   kind === "consultation" ||
   kind === "consultation-confirmed" ||
@@ -85,6 +89,8 @@ export function notificationMessage(
   const admin = audience === "admin";
   const titles = {
     order: ["Your next chapter, confirmed.", "A new paid order."],
+    "order-on-the-way": ["Your courier is on the way.", "A courier is on the way with an order."],
+    "order-delivered": ["Your order has arrived.", "An order was delivered."],
     consultation: [
       "A conversation starts here.",
       "A new consultation request.",
@@ -102,6 +108,10 @@ export function notificationMessage(
   const detail = {
     order:
       "Your payment is confirmed. Your considered pieces are now in our hands, ready for their next chapter.",
+    "order-on-the-way":
+      "Your pieces are on their way. A courier is bringing them to you now.",
+    "order-delivered":
+      "Your pieces have been delivered. We hope they feel like yours from the first wear.",
     consultation:
       `Your payment of ${money(record.fee || 300)} is confirmed. The day you asked for is with the studio. This is not yet a confirmed appointment. The studio may reschedule this day based on availability, and will email you when it is confirmed or if it needs to move.`,
     "consultation-confirmed": appointmentLead("consultation-confirmed", record, now),
@@ -116,6 +126,8 @@ export function notificationMessage(
   const adminDetail = {
     order:
       "A verified payment has been received. The pieces and delivery details are below.",
+    "order-on-the-way": "The courier is on the way to the customer.",
+    "order-delivered": "The order was marked as delivered.",
     consultation: "A customer has paid for a consultation and chosen a day.",
     "consultation-confirmed": "The appointment day was confirmed.",
     "consultation-rescheduled": "The appointment was moved.",
@@ -126,6 +138,8 @@ export function notificationMessage(
   }[kind];
   const eyebrow = {
     order: "YOUR RMS ORDER",
+    "order-on-the-way": "YOUR RMS ORDER",
+    "order-delivered": "YOUR RMS ORDER",
     consultation: "MADE FOR YOU",
     "consultation-confirmed": "YOUR APPOINTMENT",
     "consultation-rescheduled": "YOUR APPOINTMENT",
@@ -135,15 +149,15 @@ export function notificationMessage(
   }[kind];
   const base = config.storefrontUrl.replace(/\/$/, "");
   const link = admin
-    ? `${config.adminUrl.replace(/\/$/, "")}/#/${kind === "consultation" ? "consultations" : kind === "order" ? "orders" : "overview"}`
-    : kind === "order"
+    ? `${config.adminUrl.replace(/\/$/, "")}/#/${kind === "consultation" ? "consultations" : kind === "order" || orderStepMail(kind) ? "orders" : "overview"}`
+    : kind === "order" || orderStepMail(kind)
       ? `${base}/#/orders`
       : consultationMail(kind)
         ? `${base}/#/custom`
         : `${base}/#/checkout?recovery=${encodeURIComponent(record.token)}`;
   const cta = admin
     ? "OPEN THE STUDIO"
-    : kind === "order"
+    : kind === "order" || orderStepMail(kind)
       ? "VIEW YOUR ORDERS"
       : consultationMail(kind)
         ? "EXPLORE CUSTOM"
@@ -206,6 +220,8 @@ export function notificationMessage(
       lines.push(
         `Delivery: ${record.shipping.carrier}${record.shipping.service ? ` · ${record.shipping.service}` : ""} · ${money(record.shipping.cedis)}`,
       );
+    // Orders in Ghana have no carrier: the team calls to arrange delivery.
+    else if (!admin) lines.push(`Delivery: ${localDelivery}`);
     if (record.shipping?.trackingNumber)
       lines.push(
         `Tracking: ${record.shipping.trackingNumber}${record.shipping.trackingUrl ? ` ${record.shipping.trackingUrl}` : ""}`,
@@ -214,13 +230,27 @@ export function notificationMessage(
     const deliveryNote = admin && record.note ? paragraph(`Note: ${record.note}`) : "";
     const carrier = record.shipping?.carrier
       ? paragraph(`Delivery: ${record.shipping.carrier}${record.shipping.service ? ` · ${record.shipping.service}` : ""} · ${money(record.shipping.cedis)}`)
-      : "";
+      : admin ? "" : paragraph(`Delivery: ${localDelivery}`);
     const tracking = record.shipping?.trackingNumber
       ? record.shipping.trackingUrl
         ? `<p style="margin:14px 0 0;font:14px/1.7 Arial,Helvetica,sans-serif;"><a href="${escapeHtml(record.shipping.trackingUrl)}" style="color:#4c2938;">Track ${escapeHtml(record.shipping.trackingNumber)}</a></p>`
         : paragraph(`Tracking: ${record.shipping.trackingNumber}`)
       : "";
-    details = `<table role="presentation" width="100%" style="margin-top:22px;"><tr><td style="font:12px Arial;color:#77746d;">TOTAL PAID</td><td align="right" style="font:24px Georgia;color:#4c2938;">${money(record.total)}</td></tr></table>${address || deliveryNote ? `<div style="margin-top:24px;padding:20px;background:#f7f6f4;text-align:left;">${address ? `<p style="margin:0;font:9px Arial;letter-spacing:2px;color:#8a7d80;">DELIVER TO</p>${paragraph(record.name)}${paragraph(address)}` : ""}${carrier}${tracking}${deliveryNote}</div>` : ""}`;
+    details = `<table role="presentation" width="100%" style="margin-top:22px;"><tr><td style="font:12px Arial;color:#77746d;">TOTAL PAID</td><td align="right" style="font:24px Georgia;color:#4c2938;">${money(record.total)}</td></tr></table>${address || deliveryNote || carrier ? `<div style="margin-top:24px;padding:20px;background:#f7f6f4;text-align:left;">${address ? `<p style="margin:0;font:9px Arial;letter-spacing:2px;color:#8a7d80;">DELIVER TO</p>${paragraph(record.name)}${paragraph(address)}` : ""}${carrier}${tracking}${deliveryNote}</div>` : ""}`;
+  }
+  if (kind === "order-on-the-way") {
+    // Abroad: the carrier and tracking link. In Ghana: the team arranges the handover.
+    const shipping = record.shipping;
+    if (shipping?.carrier) lines.push(`Courier: ${shipping.carrier}${shipping.service ? ` · ${shipping.service}` : ""}`);
+    else lines.push(`Delivery: ${localHandover}`);
+    if (shipping?.trackingNumber)
+      lines.push(`Tracking: ${shipping.trackingNumber}${shipping.trackingUrl ? ` ${shipping.trackingUrl}` : ""}`);
+    const tracking = shipping?.trackingNumber
+      ? shipping.trackingUrl
+        ? `<p style="margin:14px 0 0;font:14px/1.7 Arial,Helvetica,sans-serif;"><a href="${escapeHtml(shipping.trackingUrl)}" style="color:#4c2938;">Track ${escapeHtml(shipping.trackingNumber)}</a></p>`
+        : paragraph(`Tracking: ${shipping.trackingNumber}`)
+      : "";
+    details = `<div style="margin-top:24px;padding:20px;background:#f7f6f4;text-align:left;">${paragraph(shipping?.carrier ? `Courier: ${shipping.carrier}${shipping.service ? ` · ${shipping.service}` : ""}` : `Delivery: ${localHandover}`)}${tracking}</div>`;
   }
   if (kind === "order" && record.discount)
     details = paragraph(`Subtotal: ${money(record.subtotal)} · Discount (${record.promoCode}): −${money(record.discount)}`) + details;
@@ -228,6 +258,8 @@ export function notificationMessage(
   const subject =
     kind === "order"
       ? `RIVERMINDSTYLE · ${admin ? "New paid order" : "Order confirmed"} ${record.id}`
+      : orderStepMail(kind)
+      ? `RIVERMINDSTYLE · ${kind === "order-on-the-way" ? "On the way" : "Delivered"} ${record.id}`
       : `RIVERMINDSTYLE · ${title}`;
   return {
     subject,

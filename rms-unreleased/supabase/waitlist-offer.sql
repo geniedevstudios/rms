@@ -1,4 +1,7 @@
--- RMS December sale: personal 25% codes for the first 25 NEW waitlist members (26 places: one is a test code, deleted after testing).
+-- RMS December sale: personal 25% codes for the first 25 NEW waitlist members (the test code was deleted after testing).
+-- 28 places since 3 Dec 2026 (applied live): 3 extra people the CEO is letting in.
+-- The member-facing wording still says "first 25" on purpose.
+--   update public.offer_campaigns set seats = 28 where id = 'waitlist-25';
 -- Additive only: two new tables and one function. public.waitlist is not altered.
 -- Run in the RIVERMINDSTYLE project (dlxtdthicumafphnduwe): Dashboard → SQL Editor → Run.
 --
@@ -39,7 +42,7 @@ revoke all on table public.offer_codes from anon, authenticated;
 
 -- 10–13 December 2026, whole days, Africa/Accra (= UTC).
 insert into public.offer_campaigns (id, opens_at, seats, percent, valid_from, valid_until)
-values ('waitlist-25', null, 26, 25, '2026-12-10T00:00:00Z', '2026-12-13T23:59:59.999Z')
+values ('waitlist-25', null, 28, 25, '2026-12-10T00:00:00Z', '2026-12-13T23:59:59.999Z')
 on conflict (id) do nothing;
 
 -- Joins the waitlist and, if a seat is left, issues that member's personal code.

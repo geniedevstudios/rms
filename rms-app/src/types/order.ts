@@ -4,6 +4,7 @@ export const orderStatuses = [
   "confirmed",
   "preparing",
   "courier",
+  "on-the-way",
   "delivered",
 ] as const;
 

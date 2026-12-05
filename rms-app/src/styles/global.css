@@ -188,6 +188,20 @@ main:focus {
   width: 18px;
   height: 18px;
 }
+/* Signed in: the account icon becomes the customer's initials, in the header's own colour. */
+.account-initials {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.6px;
+  line-height: 1;
+}
 .icon-button:hover {
   opacity: 0.6;
 }
@@ -405,4 +419,21 @@ main:focus {
   select {
     font-size: 16px !important;
   }
+}
+
+/* Shown to the team viewing the shop before it opens (features/launch/preview.ts). */
+html[data-preview] body::after {
+  content: "Preview";
+  position: fixed;
+  left: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 400;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  pointer-events: none;
 }
