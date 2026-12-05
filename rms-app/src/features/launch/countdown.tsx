@@ -3,7 +3,7 @@ import { launchAt } from "../../shared/launch.mjs";
 import { serverNow } from "./preview";
 import "./countdown.css";
 
-const waitlistUrl = "https://wishlist.rivermindstyle.com";
+const waitlistUrl = "https://waitlist.rivermindstyle.com";
 
 const units = [
   ["Days", 86_400_000],
