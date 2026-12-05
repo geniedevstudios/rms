@@ -1,5 +1,5 @@
 import { problemMessage } from "../../lib/problem";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { Upload, Check, ImagePlus, ChevronDown } from "lucide-react";
 import { Modal, Thumb, Empty } from "../../components/ui";
 import { useContent } from "../../app/content.context";
@@ -9,6 +9,20 @@ import { DriveImportReview } from "./drive-import-review";
 import { mediaSortOptions, sortMedia, useMediaSort, type MediaSort } from "./media-sort";
 import { SelectMenu } from "../../components/select-menu/select-menu";
 import type { Media } from "../../../shared/content.types";
+// Google's Drive picker can't be narrower than 566px, so on phones it can't open properly.
+// Phones list Google Drive in their own file chooser, so the Drive option uses that instead.
+const narrowQuery = "(max-width: 599px)";
+function useNarrowScreen() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = matchMedia(narrowQuery);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => matchMedia(narrowQuery).matches,
+  );
+}
+
 export function UploadButton({
   onUploaded,
   kind,
@@ -18,6 +32,7 @@ export function UploadButton({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const inputId = useId();
+  const narrow = useNarrowScreen();
   const menu = useRef<HTMLDetailsElement>(null);
   const [status, setStatus] = useState("");
   const [driveReady, setDriveReady] = useState(false);
@@ -115,7 +130,7 @@ export function UploadButton({
           ref={menu}
           className="upload-sources"
           onToggle={(event) => {
-            if (event.currentTarget.open && !driveReady) {
+            if (event.currentTarget.open && !driveReady && !narrow) {
               setDriveFailed(false);
               // A slow or failed Drive load must not take "From your device" away with it.
               void loadDrivePicker()
@@ -146,9 +161,21 @@ export function UploadButton({
                 input.current?.click();
               }
             }}>From your device</label>
-            <button type="button" onClick={() => void fromDrive()} disabled={!driveReady}>
-              {driveReady ? "Google Drive" : driveFailed ? "Google Drive couldn’t load" : "Google Drive (loading…)"}
-            </button>
+            {narrow ? (
+              <label htmlFor={inputId} role="button" tabIndex={0} onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  input.current?.click();
+                }
+              }}>
+                Google Drive
+                <small>Choose Drive in your phone’s file picker</small>
+              </label>
+            ) : (
+              <button type="button" onClick={() => void fromDrive()} disabled={!driveReady}>
+                {driveReady ? "Google Drive" : driveFailed ? "Google Drive couldn’t load" : "Google Drive (loading…)"}
+              </button>
+            )}
           </div>
         </details>
       ) : (

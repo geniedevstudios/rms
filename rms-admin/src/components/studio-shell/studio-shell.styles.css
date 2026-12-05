@@ -94,9 +94,11 @@ body::before {
     background 0.18s,
     color 0.18s;
 }
-.studio-nav > button:hover {
-  background: #f2e9e9;
-  color: #68434f;
+@media (hover: hover) and (pointer: fine) {
+  .studio-nav > button:hover {
+    background: #f2e9e9;
+    color: #68434f;
+  }
 }
 .studio-nav > button.active {
   background: #4c2938;
@@ -123,9 +125,11 @@ body::before {
   font-size: 9px;
   color: #716068;
 }
-.studio-settings:hover,
-.studio-signout:hover {
-  background: #f1e1e5;
+@media (hover: hover) and (pointer: fine) {
+  .studio-settings:hover,
+  .studio-signout:hover {
+    background: #f1e1e5;
+  }
 }
 .studio-settings.active {
   background: #4c2938;
@@ -252,8 +256,10 @@ body::before {
   border-color: #e8dfe166;
   color: #785966;
 }
-.studio-frame .button.secondary:hover {
-  background: #f2e4e8;
+@media (hover: hover) and (pointer: fine) {
+  .studio-frame .button.secondary:hover {
+    background: #f2e4e8;
+  }
 }
 .studio-frame .workspace {
   margin: 0;
@@ -293,9 +299,11 @@ body::before {
   background: #fffaf7a8;
   padding: 23px;
 }
-.studio-frame .stat:hover {
-  background: #fffdfb;
-  border-color: #d8bbc5;
+@media (hover: hover) and (pointer: fine) {
+  .studio-frame .stat:hover {
+    background: #fffdfb;
+    border-color: #d8bbc5;
+  }
 }
 .studio-frame .stat > div,
 .studio-frame .stat small {
@@ -416,9 +424,11 @@ body::before {
 .studio-frame .media-tile > div:not(.thumb) {
   padding: 14px 6px 9px;
 }
-.studio-frame .media-tile:hover {
-  border-color: #c9a9b7;
-  box-shadow: 0 8px 25px #6844560a;
+@media (hover: hover) and (pointer: fine) {
+  .studio-frame .media-tile:hover {
+    border-color: #c9a9b7;
+    box-shadow: 0 8px 25px #6844560a;
+  }
 }
 .studio-frame .journal-tile {
   padding: 12px 12px 0;
@@ -466,8 +476,10 @@ body::before {
   color: #796870;
   transition: background 0.15s;
 }
-.studio-frame tbody tr:hover td {
-  background: #f3e2e8;
+@media (hover: hover) and (pointer: fine) {
+  .studio-frame tbody tr:hover td {
+    background: #f3e2e8;
+  }
 }
 .studio-frame td:first-child {
   border-radius: 15px 0 0 15px;
@@ -864,9 +876,6 @@ body::before {
   font-size: 12px;
   min-height: 44px;
 }
-.studio-greeting p {
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .studio-nav > button,
   .studio-frame td {
@@ -912,5 +921,37 @@ body::before {
   }
   .studio-frame .page-heading > .button {
     font-size: 11px;
+  }
+}
+
+/* Narrow phones: the brand column gives way so the header never runs past the screen. */
+@media (max-width: 900px) {
+  .studio-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .studio-header > :first-child {
+    min-width: 0;
+  }
+}
+@media (max-width: 400px) {
+  .signature-label {
+    display: none;
+  }
+}
+/* The upload control sits in a wrapper, so it needs the same treatment as a heading button. */
+.studio-frame .page-heading > .upload-button {
+  flex-shrink: 0;
+}
+@media (max-width: 600px) {
+  .studio-frame .page-heading > .upload-button {
+    margin-top: 18px;
+  }
+  .studio-frame .page-heading > .upload-button .button {
+    padding: 9px 12px;
+    min-height: 33px;
+    font-size: 11px;
+  }
+  .studio-frame .page-heading > .upload-button .button svg {
+    width: 12px;
   }
 }

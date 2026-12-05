@@ -268,7 +268,7 @@ export function Catalog({
         />
       </div>
       <div className="panel table-wrap">
-        <table>
+        <table className="stack-table">
           <thead>
             <tr>
               <th>Piece</th>
@@ -291,13 +291,13 @@ export function Catalog({
                     </span>
                   </button>
                 </td>
-                <td>{p.category}</td>
-                <td>
+                <td data-label="Category">{p.category}</td>
+                <td data-label="Price · GHS">
                   {p.price.toLocaleString("en-GH", {
                     minimumFractionDigits: 2,
                   })}
                 </td>
-                <td>
+                <td data-label={custom ? "Lead time" : "Colour"}>
                   {custom ? (
                     `${p.leadDays} days`
                   ) : (
@@ -318,7 +318,7 @@ export function Catalog({
                     </span>
                   )}
                 </td>
-                <td>
+                <td data-label="Status">
                   <span
                     className={`badge ${p.status === "active" ? "green" : ""}`}
                   >
@@ -334,7 +334,7 @@ export function Catalog({
                     <span className="badge">Featured</span>
                   )}
                 </td>
-                <td>
+                <td className="row-action">
                   <button
                     className="icon-button"
                     aria-label={`Edit ${p.name}`}

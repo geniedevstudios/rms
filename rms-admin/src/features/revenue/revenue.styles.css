@@ -150,8 +150,10 @@
     height 300ms ease,
     background-color 150ms ease;
 }
-.revenue-column:hover .revenue-bar {
-  background-color: #c8a3b5;
+@media (hover: hover) and (pointer: fine) {
+  .revenue-column:hover .revenue-bar {
+    background-color: #c8a3b5;
+  }
 }
 .revenue-column.is-selected .revenue-bar {
   background:

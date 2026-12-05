@@ -162,7 +162,7 @@ export function StudioConsultations() {
             </div>
           </div>
           <div className="table-wrap">
-            <table className="orders-table">
+            <table className="orders-table stack-table">
               <thead>
                 <tr>
                   <th>Appointment</th>
@@ -185,9 +185,9 @@ export function StudioConsultations() {
                         </span>
                       </button>
                     </td>
-                    <td>{item.service}</td>
-                    <td>{item.meeting}</td>
-                    <td>
+                    <td data-label="Service">{item.service}</td>
+                    <td data-label="Meeting">{item.meeting}</td>
+                    <td data-label="Progress">
                       <span className="badge">
                         {stages.find((stage) => stage.id === item.status)?.label}
                       </span>

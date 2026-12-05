@@ -143,7 +143,7 @@ export function StudioOrders() {
             </div>
           </div>
           <div className="table-wrap">
-            <table className="orders-table">
+            <table className="orders-table stack-table">
               <thead>
                 <tr>
                   <th>Order</th>
@@ -179,12 +179,12 @@ export function StudioOrders() {
                           </span>
                         </button>
                       </td>
-                      <td>{order.name}</td>
-                      <td>
+                      <td data-label="Customer">{order.name}</td>
+                      <td data-label="Pieces">
                         {pieces} {pieces === 1 ? "piece" : "pieces"}
                       </td>
-                      <td>{money(order.total)}</td>
-                      <td>
+                      <td data-label="Total">{money(order.total)}</td>
+                      <td data-label="Progress">
                         <span className="badge">{stage}</span>
                       </td>
                     </tr>

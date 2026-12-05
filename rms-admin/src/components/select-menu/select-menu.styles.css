@@ -85,9 +85,13 @@
   text-transform: none;
   color: #4e3b40;
 }
-.select-menu ul button:hover,
 .select-menu ul button[data-active="true"] {
   background: #f6efed;
+}
+@media (hover: hover) and (pointer: fine) {
+  .select-menu ul button:hover {
+    background: #f6efed;
+  }
 }
 .select-menu ul button[aria-selected="true"] {
   background: #f3e4e8;
