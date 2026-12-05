@@ -12,10 +12,10 @@
     { "uk": 16, "us": 12, "bust": 43, "waist": 35, "hip": 50, "pantsLength": 45 }
   ] },
   { "size": "XL", "label": "X-Large", "measurements": [
-    { "uk": 18, "us": 14, "bust": 45, "waist": 37, "hip": 52, "pantsLength": 45 }
+    { "uk": 18, "us": 14, "bust": 45, "waist": 37, "hip": 52, "pantsLength": 45 },
+    { "uk": 20, "us": 16, "bust": 47, "waist": 39, "hip": 54, "pantsLength": 45 }
   ] },
   { "size": "XXL", "label": "XX-Large", "measurements": [
-    { "uk": 20, "us": 16, "bust": 47, "waist": 39, "hip": 54, "pantsLength": 45 },
     { "uk": 22, "us": 18, "bust": 50, "waist": 42, "hip": 56, "pantsLength": null }
   ] }
 ]
