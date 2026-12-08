@@ -100,3 +100,10 @@
     padding: 25px 23px;
   }
 }
+
+.bag-item-info .bag-preorder {
+  margin-top: 2px;
+  color: var(--ink);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}

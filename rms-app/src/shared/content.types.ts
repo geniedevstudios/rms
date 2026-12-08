@@ -38,6 +38,10 @@ export type Product = {
   careInstructions?: string;
   tag?: string;
   leadDays?: number;
+  /** Ready to wear only. "now": take orders before it's made. "sold-out": sizes that run out switch to pre-order. */
+  preorder?: "now" | "sold-out";
+  /** Roughly how long pre-orders take to ship. */
+  preorderDays?: number;
   newArrival?: boolean;
   bestSeller?: boolean;
   featured?: boolean;
@@ -143,6 +147,8 @@ export type Content = {
     alt: string;
     description: string;
   }[];
+  /** Photographs in the gallery after the founder story on Our world. */
+  aboutGallery?: { id: string; src: string; alt: string }[];
   categoryCards: {
     id: string;
     title: string;

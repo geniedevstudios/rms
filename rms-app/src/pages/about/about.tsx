@@ -8,11 +8,13 @@ import { ArrowRight, Play } from "lucide-react";
 import { AtelierVideo, FilmLines } from "../../components/atelier-video/atelier-video";
 import { Link } from "../../routing/link";
 import { StudioMap } from "./studio-map";
+import { optimizedImage } from "../../shared/media-url.mjs";
 export function About() {
   const { openDialog } = useDialogs();
   const onFilm = () => openDialog({ type: "film", place: "about" });
   const [atStudio, setAtStudio] = useState(false);
   const film = aboutFilmCopy(siteContent.films?.about);
+  const gallery = (siteContent.aboutGallery ?? []).filter((photo) => photo.src);
   return (
     <>
       <section className="about-hero">
@@ -107,6 +109,33 @@ export function About() {
           </p>
         </div>
       </section>
+      {gallery.length > 0 && (
+        <section className="about-gallery" aria-labelledby="about-gallery-title">
+          <div className="about-gallery-intro">
+            <span className="eyebrow">THE GALLERY</span>
+            <h2 id="about-gallery-title">
+              Moments
+              <br />
+              <em>from our world.</em>
+            </h2>
+          </div>
+          {/* A grid on larger screens; a swipeable row on phones. */}
+          <div className="about-gallery-grid" tabIndex={0} aria-label="Gallery photographs">
+            {gallery.map((photo) => (
+              <figure key={photo.id}>
+                <img
+                  src={optimizedImage(photo.src, 900)}
+                  srcSet={[480, 900, 1400].map((width) => `${optimizedImage(photo.src, width)} ${width}w`).join(", ")}
+                  sizes="(max-width: 760px) 80vw, 33vw"
+                  alt={photo.alt}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="manifesto studio-break">
         <span className="eyebrow">BY APPOINTMENT</span>
         <h2>

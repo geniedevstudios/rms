@@ -19,6 +19,7 @@ import { ArrowRight, ArrowLeft, Check } from "lucide-react";
 import { SelectMenu } from "../../components/select-menu/select-menu";
 import { findPiece } from "../../data/catalog";
 import { resolveColourway } from "../../data/size-guide";
+import { isPreorder, preorderDays } from "../../shared/product-sizes.mjs";
 import { pieceLine } from "../../features/products/colour";
 import { money } from "../../lib/format-currency";
 import { CurrencyNote } from "../../features/currency/currency-select";
@@ -360,6 +361,7 @@ export function Checkout() {
                 <div>
                   <h3>{p.name}</h3>
                   <p>{pieceLine(item.color || colourway?.color, item.size, item.quantity)}</p>
+                  {isPreorder(p, colourway, item.size) && <p>Pre-order · ships in about {preorderDays(p)} days</p>}
                   <span><PriceTag product={p} colourwayId={item.colourwayId || colourway?.id} quantity={item.quantity} /></span>
                 </div>
               </div>

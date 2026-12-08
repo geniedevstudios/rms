@@ -275,6 +275,15 @@ export function validateContent(c, media) {
         (Number.isInteger(p.leadDays) && p.leadDays >= 1 && p.leadDays <= 365),
       "Lead time must be 1–365 days.",
     );
+    check(
+      p.preorder === undefined || ((p.preorder === "now" || p.preorder === "sold-out") && !p.leadDays),
+      "Pre-order is for ready-to-wear pieces: choose pre-order now or when sold out.",
+    );
+    check(
+      p.preorderDays === undefined ||
+        (Number.isInteger(p.preorderDays) && p.preorderDays >= 1 && p.preorderDays <= 365),
+      "Pre-order shipping time must be 1–365 days.",
+    );
   }
   const retired = new Set();
   for (const p of [...c.products, ...c.customDesigns]) {
@@ -417,6 +426,13 @@ export function validateContent(c, media) {
           seed.hero.slides.some((slide) => slide.id === s.id && slide.type === s.type && emptyStarterMedia(s.src, slide.src))),
       "Choose a valid hero image or video.",
     );
+  check(
+    c.aboutGallery === undefined ||
+      (Array.isArray(c.aboutGallery) &&
+        c.aboutGallery.length <= 24 &&
+        c.aboutGallery.every((s) => s && slug(s.id) && s.src && image(s.src) && text(s.alt))),
+    "The Our world gallery takes up to 24 photographs from the media library.",
+  );
   for (const s of c.categoryCards)
     check(
       text(s.title) &&

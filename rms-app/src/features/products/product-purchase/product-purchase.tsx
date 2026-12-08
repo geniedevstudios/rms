@@ -2,6 +2,8 @@ import { Ruler, ShoppingBag, Heart, Share2 } from "lucide-react";
 import type { Colourway, Product } from "../../../types/product";
 import { sizes } from "../../../data/products";
 import { sizeLabel, availableSizes, isSizeAvailable, pieceColourways } from "../../../data/size-guide";
+import { isPreorder, preorderDays, preorderMode } from "../../../shared/product-sizes.mjs";
+import { optimizedImage } from "../../../shared/media-url.mjs";
 import { quantityCap } from "../../../shared/stock.mjs";
 import { useProductSelection } from "../use-product-selection";
 import { useDialogs } from "../../../components/dialogs/dialogs.context";
@@ -40,8 +42,11 @@ export function ProductPurchase({
     }
   };
   const ways = pieceColourways(product);
-  const soldOut = availableSizes(colourway).every((item) => !isSizeAvailable(colourway, item));
-  const left = size ? quantityCap(colourway, size, Number.MAX_SAFE_INTEGER) : null;
+  const soldOut = availableSizes(colourway).every((item) => !isSizeAvailable(colourway, item, product));
+  // The chosen size, or the whole piece when every size is a pre-order.
+  const preordering = size ? isPreorder(product, colourway, size) : preorderMode(product) === "now";
+  const someSizesPreorder = availableSizes(colourway).some((item) => isPreorder(product, colourway, item));
+  const left = size && !preordering ? quantityCap(colourway, size, Number.MAX_SAFE_INTEGER) : null;
   const counted = size ? Array.isArray(colourway.stock) : false;
   return (
     <>
@@ -57,7 +62,12 @@ export function ProductPurchase({
                 className={way.id === colourway.id ? "selected" : ""}
                 onClick={() => onColour(way.id)}
               >
-                {way.swatch && <i style={{ background: way.swatch }} />}
+                {/^#[0-9a-fA-F]{6}$/.test(way.swatch) ? (
+                  <i style={{ background: way.swatch }} />
+                ) : (
+                  // No colour picked in the studio: a tiny photo of that colourway stands in.
+                  way.image && <img className="colour-photo" src={optimizedImage(way.image, 64)} alt="" loading="lazy" />
+                )}
                 <span>{way.color}</span>
               </button>
             ))}
@@ -67,6 +77,7 @@ export function ProductPurchase({
       <div className="size-heading">
         <span>
           Select size {size && `— ${size}`}
+          {preordering && size ? " · Pre-order" : ""}
           {counted && left != null && left > 0 && left <= 2 ? ` · ${left} left` : ""}
         </span>
         <button
@@ -81,10 +92,10 @@ export function ProductPurchase({
         {sizes.map((s) => (
           <button
             key={s}
-            title={sizeLabel(s)}
-            aria-label={sizeLabel(s)}
-            disabled={!isSizeAvailable(colourway, s)}
-            className={size === s ? "selected" : ""}
+            title={sizeLabel(s) + (isPreorder(product, colourway, s) ? " · Pre-order" : "")}
+            aria-label={sizeLabel(s) + (isPreorder(product, colourway, s) ? " · Pre-order" : "")}
+            disabled={!isSizeAvailable(colourway, s, product)}
+            className={[size === s ? "selected" : "", isPreorder(product, colourway, s) && preorderMode(product) === "sold-out" ? "is-preorder" : ""].filter(Boolean).join(" ")}
             aria-pressed={size === s}
             onClick={() => selectSize(s)}
           >
@@ -93,6 +104,13 @@ export function ProductPurchase({
         ))}
       </div>
       {soldOut && <p className="form-error" role="status">This piece is currently sold out.</p>}
+      {!soldOut && (preordering || (!size && someSizesPreorder)) && (
+        <p className="preorder-note" role="status">
+          {preordering
+            ? `Pre-order: made for you and shipped in about ${preorderDays(product)} days.`
+            : `Sizes marked with a dot are pre-order and ship in about ${preorderDays(product)} days.`}
+        </p>
+      )}
       {sizeError && (
         <p role="alert" className="form-error">
           Please select an available size to continue.
@@ -100,7 +118,7 @@ export function ProductPurchase({
       )}
       <div className="add-bag-row">
         <button className="button dark" onClick={addToCart} disabled={soldOut}>
-          {soldOut ? "Sold out" : "Add to bag"} <ShoppingBag size={17} />
+          {soldOut ? "Sold out" : preordering ? "Pre-order" : "Add to bag"} <ShoppingBag size={17} />
         </button>
         <button
           className={`button outline product-save ${isSaved ? "is-saved" : ""}`}

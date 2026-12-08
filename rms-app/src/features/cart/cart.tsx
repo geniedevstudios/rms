@@ -5,6 +5,7 @@ import { useCart } from "./cart.context";
 import { useDialogs } from "../../components/dialogs/dialogs.context";
 import { findPiece } from "../../data/catalog";
 import { resolveColourway } from "../../data/size-guide";
+import { isPreorder, preorderDays } from "../../shared/product-sizes.mjs";
 import { pieceLine } from "../products/colour";
 import { Link } from "../../routing/link";
 import { piecePath } from "../../routing/navigation";
@@ -31,6 +32,9 @@ export function Cart() {
               <div className="bag-item-info">
                 <Link to={piecePath(product)}>{product.name}</Link>
                 <p>{pieceLine(item.color || colourway?.color, item.size)}</p>
+                {isPreorder(product, colourway, item.size) && (
+                  <p className="bag-preorder">Pre-order · ships in about {preorderDays(product)} days</p>
+                )}
                 <span><PriceTag product={product} colourwayId={item.colourwayId || colourway?.id} /></span>
                 <div className="quantity">
                   <button
@@ -43,7 +47,7 @@ export function Cart() {
                   <button
                     aria-label={`Increase quantity of ${product.name}`}
                     onClick={() => updateQuantity(item, 1)}
-                    disabled={item.quantity >= quantityCap(colourway, item.size, MAX_ITEM_QUANTITY)}
+                    disabled={item.quantity >= quantityCap(colourway, item.size, MAX_ITEM_QUANTITY, product)}
                   >
                     <Plus size={12} />
                   </button>

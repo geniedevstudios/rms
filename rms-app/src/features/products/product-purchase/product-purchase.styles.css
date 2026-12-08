@@ -109,3 +109,33 @@
     font-size: 8px;
   }
 }
+
+/* A tiny photo of the colourway, used when no swatch colour was picked. */
+.colour-options .colour-photo {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  border: 1px solid #00000022;
+}
+/* Sizes that ran out but still take pre-orders. */
+.size-options > button.is-preorder {
+  position: relative;
+}
+.size-options > button.is-preorder::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.preorder-note {
+  margin: 12px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink);
+}

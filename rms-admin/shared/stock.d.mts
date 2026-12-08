@@ -4,6 +4,7 @@ export function quantityCap(
   product: { stock?: { size: string; left: number }[] } | null | undefined,
   size: string,
   max?: number,
+  piece?: { preorder?: "now" | "sold-out"; leadDays?: number } | null,
 ): number;
 
 export function attentionSizes(

@@ -1,10 +1,12 @@
-import { productSizes } from "./product-sizes.mjs";
+import { isPreorder, productSizes } from "./product-sizes.mjs";
 import { pieceColourways, resolveColourway } from "./colourways.mjs";
 
 export const lowStockLimit = 2;
 
-export function quantityCap(product, size, max = 10) {
+// Pass `piece` so pre-order sizes aren't capped by what is left.
+export function quantityCap(product, size, max = 10, piece) {
   if (!product || !Array.isArray(product.stock)) return max;
+  if (piece && isPreorder(piece, product, size)) return max;
   const entry = product.stock.find((item) => item?.size === size);
   if (!entry || !Number.isInteger(entry.left)) return 0;
   return Math.min(max, Math.max(0, entry.left));

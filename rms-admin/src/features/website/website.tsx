@@ -10,6 +10,7 @@ import { MediaPicker, MediaField } from "../media/media-picker";
 import { MediaLibrary } from "../media/media";
 import { JournalEditor } from "../journal/journal";
 import { Promotions } from "../promotions/promotions";
+import { AboutGalleryEditor } from "./about-gallery";
 
 const storefrontTabs = ["Home hero", "Page imagery"];
 const videoPlacements = new Set(["atelier-film", "about-film"]);
@@ -607,6 +608,7 @@ export function Website({
                     );
                   })}
                 </div>
+                {group.page === "Our world" && <AboutGalleryEditor />}
                 {group.page === "Home" && (
                   <>
                     <div className="placement-page placement-subsection">

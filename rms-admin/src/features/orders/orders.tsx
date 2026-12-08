@@ -23,6 +23,8 @@ type StudioOrder = {
     price: number;
     color?: string;
     colourwayId?: string;
+    preorder?: boolean;
+    preorderDays?: number;
   }[];
   total: number;
   discount?: number;
@@ -182,6 +184,7 @@ export function StudioOrders() {
                       <td data-label="Customer">{order.name}</td>
                       <td data-label="Pieces">
                         {pieces} {pieces === 1 ? "piece" : "pieces"}
+                        {order.items.some((item) => item.preorder) && <small className="order-preorder"> · Pre-order</small>}
                       </td>
                       <td data-label="Total">{money(order.total)}</td>
                       <td data-label="Progress">
@@ -219,6 +222,9 @@ export function StudioOrders() {
                       <p>
                         {[item.color, item.size, `Qty ${item.quantity}`].filter(Boolean).join(" · ")}
                       </p>
+                      {item.preorder && (
+                        <p className="order-preorder">Pre-order · ships in about {item.preorderDays || 21} days</p>
+                      )}
                     </div>
                     <span>{money(item.price * item.quantity)}</span>
                   </div>

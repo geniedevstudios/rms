@@ -41,10 +41,10 @@ export function isCartItemKey(item: CartItemKey): boolean {
 export function addCartItem(items: CartItem[], item: CartItemKey): CartItem[] {
   const piece = findPiece(item.productId);
   const colourway = piece ? resolveColourway(piece, item.colourwayId) : null;
-  if (!isCartItemKey(item) || !piece || !colourway || !isSizeAvailable(colourway, item.size)) return items;
+  if (!isCartItemKey(item) || !piece || !colourway || !isSizeAvailable(colourway, item.size, piece)) return items;
   const line = { ...item, colourwayId: colourway.id };
   const existing = items.find((current) => matches(current, line));
-  const cap = quantityCap(colourway, item.size, MAX_ITEM_QUANTITY);
+  const cap = quantityCap(colourway, item.size, MAX_ITEM_QUANTITY, piece);
   if ((existing?.quantity ?? 0) >= cap) return items;
   return existing
     ? items.map((current) =>
@@ -78,6 +78,7 @@ export function changeCartQuantity(
                 resolveColourway(findPiece(current.productId), current.colourwayId),
                 current.size,
                 MAX_ITEM_QUANTITY,
+                findPiece(current.productId),
               ),
               current.quantity + delta,
             ),

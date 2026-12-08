@@ -1466,6 +1466,13 @@ td {
   align-items: center;
   gap: 7px;
 }
+.colour-label .colour-photo {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #0001;
+}
 .colour-label i {
   width: 9px;
   height: 9px;
@@ -1539,6 +1546,13 @@ td {
   align-items: flex-start;
   gap: 12px;
   margin-bottom: 36px;
+}
+.preorder-field {
+  margin-bottom: 28px;
+}
+.order-preorder {
+  color: var(--green) !important;
+  font-weight: 600;
 }
 .swatch-choice {
   display: flex;
@@ -2774,5 +2788,43 @@ html.drive-picker-open {
   .modal-actions > .button {
     flex: 1 1 auto;
     white-space: normal;
+  }
+}
+
+/* Our world gallery editor */
+.about-gallery-editor {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+}
+.about-gallery-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+.about-gallery-tile .thumb {
+  width: 100%;
+  height: 180px;
+}
+.about-gallery-tile .thumb img {
+  object-fit: cover;
+}
+.about-gallery-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 180px;
+  border-style: dashed;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .about-gallery-add:hover {
+    color: var(--ink);
+    border-color: var(--ink);
   }
 }

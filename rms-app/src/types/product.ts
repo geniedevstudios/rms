@@ -27,6 +27,8 @@ export type Product = {
   careInstructions?: string;
   tag?: string;
   leadDays?: number;
+  preorder?: "now" | "sold-out";
+  preorderDays?: number;
   newArrival?: boolean;
   bestSeller?: boolean;
   featured?: boolean;

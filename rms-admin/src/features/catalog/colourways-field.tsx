@@ -187,7 +187,10 @@ export function ColourwaysField({
                     }}
                   />
                 </Field>
-                <Field label="Colour swatch">
+                <Field
+                  label="Colour swatch"
+                  hint={way.color.trim() && !hex.test(way.swatch) ? "No swatch chosen: the shop shows a tiny photo of this colour instead." : undefined}
+                >
                   <div className="swatch-choice">
                     {!hex.test(way.swatch) ? (
                       <label className="text-button swatch-trigger">

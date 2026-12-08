@@ -1,4 +1,4 @@
-import { isSizeAvailable, productSizes } from "../shared/product-sizes.mjs";
+import { isPreorder, isSizeAvailable, preorderDays, productSizes } from "../shared/product-sizes.mjs";
 import { resolveColourway } from "../shared/colourways.mjs";
 import { quantityCap } from "../shared/stock.mjs";
 import { salePercent, unitDiscountCents, defaultCodePercent, saleWindow, maxSalePercent } from "../shared/sale.mjs";
@@ -64,8 +64,11 @@ export function quoteCheckout(published, body, now = Date.now(), { personal = nu
     check(piece && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 10 && productSizes.includes(item.size), "A piece in your bag is unavailable.");
     const way = resolveColourway(piece, item.colourwayId);
     check(way, `That colour is no longer available for ${piece.name}. Please choose another colour or remove it from your bag.`);
-    check(isSizeAvailable(way, item.size), `Size ${item.size} is no longer available for ${piece.name}. Please choose another size or remove it from your bag.`);
-    return { productId: piece.id, name: piece.name, image: way.image || piece.image, price: piece.price, quantity: item.quantity, size: item.size, colourwayId: way.id, color: way.color || "", salePercent: salePercent(piece, way.id, published.promotions, now) };
+    check(isSizeAvailable(way, item.size, piece), `Size ${item.size} is no longer available for ${piece.name}. Please choose another size or remove it from your bag.`);
+    const line = { productId: piece.id, name: piece.name, image: way.image || piece.image, price: piece.price, quantity: item.quantity, size: item.size, colourwayId: way.id, color: way.color || "", salePercent: salePercent(piece, way.id, published.promotions, now) };
+    // Decided here, not by the browser, so the studio and the customer see the same thing on the order.
+    if (isPreorder(piece, way, item.size)) Object.assign(line, { preorder: true, preorderDays: preorderDays(piece) });
+    return line;
   });
   const demand = new Map();
   for (const item of items) {
@@ -77,7 +80,7 @@ export function quoteCheckout(published, body, now = Date.now(), { personal = nu
     const piece = catalog.find((product) => product.id === productId);
     const way = resolveColourway(piece, colourwayId);
     if (!Array.isArray(way?.stock)) continue;
-    const cap = quantityCap(way, size, 10);
+    const cap = quantityCap(way, size, 10, piece);
     check(quantity <= cap, `Only ${cap} left in size ${size}${way.color ? ` (${way.color})` : ""} for ${piece.name}.`);
   }
   const subtotalCents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);

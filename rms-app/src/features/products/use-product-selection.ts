@@ -23,7 +23,7 @@ export function useProductSelection(product: Product, colourway: Colourway) {
     setSizeError(false);
   };
   const addToCart = () => {
-    if (!isSizeAvailable(colourway, size)) {
+    if (!isSizeAvailable(colourway, size, product)) {
       setSizeError(true);
       return;
     }
@@ -33,7 +33,7 @@ export function useProductSelection(product: Product, colourway: Colourway) {
         item.size === size &&
         (item.colourwayId || colourway.id) === colourway.id,
     );
-    const cap = quantityCap(colourway, size, MAX_ITEM_QUANTITY);
+    const cap = quantityCap(colourway, size, MAX_ITEM_QUANTITY, product);
     if (existing && existing.quantity >= cap) {
       notify(
         cap < MAX_ITEM_QUANTITY

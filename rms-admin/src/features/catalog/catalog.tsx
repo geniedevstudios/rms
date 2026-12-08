@@ -113,6 +113,10 @@ export function Catalog({
       setError("Making time must be a whole number of days from 1 to 365.");
       return;
     }
+    if (!pieceCustom && editing.preorder && !(Number.isInteger(editing.preorderDays) && editing.preorderDays! >= 1 && editing.preorderDays! <= 365)) {
+      setError("Pre-order shipping time must be a whole number of days from 1 to 365.");
+      return;
+    }
     const committed = commitColourways(colourwaysFrom(editing), pieceCustom);
     if ("error" in committed) {
       setError(committed.error);
@@ -160,6 +164,10 @@ export function Catalog({
         availableSizes: lead.availableSizes,
         stock: lead.stock,
       };
+      if (pieceCustom || !saved.preorder) {
+        delete saved.preorder;
+        delete saved.preorderDays;
+      }
       if (pieceCustom) {
         delete saved.newArrival;
         delete saved.bestSeller;
@@ -302,12 +310,14 @@ export function Catalog({
                     `${p.leadDays} days`
                   ) : (
                     <span className="colour-label">
-                      {(p.colourways?.length ? p.colourways : [{ color: p.color, swatch: p.swatch }])
+                      {(p.colourways?.length ? p.colourways : [{ color: p.color, swatch: p.swatch, image: p.image }])
                         .filter((way) => way.color.trim())
                         .map((way) => (
                           <span key={way.color}>
-                            {/^#[0-9a-fA-F]{6}$/.test(way.swatch) && (
+                            {/^#[0-9a-fA-F]{6}$/.test(way.swatch) ? (
                               <i style={{ background: way.swatch }} />
+                            ) : (
+                              "image" in way && way.image && <img className="colour-photo" src={way.image} alt="" loading="lazy" />
                             )}
                             {way.color}
                           </span>
@@ -469,6 +479,49 @@ export function Catalog({
                     />
                     Feature on homepage — the row above Find your expression
                   </label>
+                </div>
+              )}
+              {!pieceCustom && (
+                <div className="preorder-field">
+                  <Field
+                    label="Pre-order"
+                    hint={
+                      editing.preorder === "now"
+                        ? "Every size you offer takes orders now, even with none made yet. Turn this off when the stock arrives."
+                        : editing.preorder === "sold-out"
+                          ? "Sells from stock first. The moment a size runs out it switches to pre-order by itself, so nobody has to switch it in time."
+                          : "Sizes that run out show as sold out."
+                    }
+                  >
+                    <SelectMenu
+                      label="Pre-order"
+                      value={editing.preorder ?? "off"}
+                      onChange={(value) =>
+                        patch(
+                          value === "off"
+                            ? { preorder: undefined, preorderDays: undefined }
+                            : { preorder: value as "now" | "sold-out", preorderDays: editing.preorderDays ?? 21 },
+                        )
+                      }
+                      options={[
+                        { value: "off", label: "Off — sold out when stock runs out" },
+                        { value: "now", label: "Pre-order now — before it's made" },
+                        { value: "sold-out", label: "Pre-order when sold out — switches by itself" },
+                      ]}
+                    />
+                  </Field>
+                  {editing.preorder && (
+                    <Field label="Pre-orders ship in · days">
+                      <input
+                        type="number"
+                        min="1"
+                        max="365"
+                        inputMode="numeric"
+                        value={editing.preorderDays ?? ""}
+                        onChange={(e) => patch({ preorderDays: Number(e.target.value) })}
+                      />
+                    </Field>
+                  )}
                 </div>
               )}
               <Field label="Availability">
