@@ -315,7 +315,10 @@ export function Website({
             <div className="section-label">
               <Image size={16} /> THE OPENING CHAPTER
             </div>
-            <Field label="Eyebrow">
+            <Field
+              label="Small line above the headline"
+              hint="The spaced-out capitals at the top, e.g. RIVERMINDSTYLE — ACCRA."
+            >
               <input
                 value={h.eyebrow}
                 onChange={(e) =>
@@ -372,7 +375,7 @@ export function Website({
                 />
               </Field>
             </div>
-            <Field label="Image caption">
+            <Field label="Label on the photo" hint="The small words at the bottom left of the hero photographs.">
               <input
                 value={h.caption}
                 onChange={(e) =>

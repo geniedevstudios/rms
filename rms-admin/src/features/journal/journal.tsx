@@ -6,6 +6,7 @@ import { useContent } from "../../app/content.context";
 import { PageHeading, Thumb, Modal, Field, Empty } from "../../components/ui";
 import { SelectMenu } from "../../components/select-menu/select-menu";
 import { MediaField } from "../media/media-picker";
+import { JournalSectionsField } from "./journal-sections";
 export function JournalEditor() {
   const { content, update } = useContent();
   const [editing, setEditing] = useState<Journal | null>(null);
@@ -48,7 +49,8 @@ export function JournalEditor() {
     }
     update((c) => {
       const id = original ?? createContentHandle(editing.title, c.journals.map(item => item.id), "story");
-      const saved = { ...editing, id };
+      const sections = (editing.sections ?? []).filter((section) => section.type !== "text" || section.text.trim());
+      const saved = { ...editing, id, sections: sections.length ? sections : undefined };
       if (original) c.journals = c.journals.map(item => item.id === original ? saved : item);
       else c.journals.unshift(saved);
     });
@@ -162,15 +164,25 @@ export function JournalEditor() {
               <h1>{editing.title || "Your story title"}</h1>
               <p>{editing.excerpt}</p>
               <Thumb src={editing.image} alt={editing.alt} />
-              {editing.body
-                .split(/\n\s*\n/)
-                .map((p, i) =>
-                  p.startsWith("## ") ? (
-                    <h2 key={i}>{p.slice(3)}</h2>
-                  ) : (
-                    <p key={i}>{p}</p>
-                  ),
-                )}
+              {[{ id: "opening", type: "text" as const, text: editing.body }, ...(editing.sections ?? [])].map((section) =>
+                section.type === "text" ? (
+                  section.text
+                    .split(/\n\s*\n/)
+                    .filter((p) => p.trim())
+                    .map((p, i) =>
+                      p.startsWith("## ") ? (
+                        <h2 key={`${section.id}-${i}`}>{p.slice(3)}</h2>
+                      ) : (
+                        <p key={`${section.id}-${i}`}>{p}</p>
+                      ),
+                    )
+                ) : (
+                  <figure key={section.id} className="story-preview-media">
+                    <Thumb src={section.src} alt={section.alt} video={section.type === "video"} />
+                    {section.caption && <figcaption>{section.caption}</figcaption>}
+                  </figure>
+                ),
+              )}
             </article>
           ) : (
             <div className="form-grid">
@@ -199,8 +211,8 @@ export function JournalEditor() {
                   />
                 </Field>
                 <Field
-                  label="Story"
-                  hint="Separate paragraphs with a blank line. Start a subheading with ##."
+                  label="Opening text"
+                  hint="Separate paragraphs with a blank line. Start a subheading with ##. Add photographs, videos and more text below."
                 >
                   <textarea
                     className="story-input"
@@ -260,6 +272,10 @@ export function JournalEditor() {
                   Feature on the homepage
                 </label>
               </div>
+              <JournalSectionsField
+                sections={editing.sections ?? []}
+                onChange={(sections) => patch({ sections })}
+              />
             </div>
           )}
           {error && (

@@ -87,14 +87,14 @@ export function validateContent(c, media) {
       h.slides.length <= 12,
     "Add between 1 and 12 hero slides.",
   );
-  for (const key of [
-    "eyebrow",
-    "title",
-    "description",
-    "buttonLabel",
-    "caption",
+  for (const [key, name] of [
+    ["eyebrow", "the small line above the headline"],
+    ["title", "a headline"],
+    ["description", "an introduction"],
+    ["buttonLabel", "button text"],
+    ["caption", "a label on the photo"],
   ])
-    check(text(h[key], 1000) && h[key].trim(), `Hero ${key} is required.`);
+    check(text(h[key], 1000) && h[key].trim(), `The home hero needs ${name}.`);
   check(
     typeof h.buttonHref === "string" &&
       /^\/(?!\/)[a-zA-Z0-9/?=&%._#-]*$/.test(h.buttonHref),
@@ -324,6 +324,23 @@ export function validateContent(c, media) {
     check(
       (j.image || emptyStarterMedia(j.image, seed.journals.find((item) => item.id === j.id)?.image)) && image(j.image) && image(j.hover),
       "Journal covers must be images.",
+    );
+    check(
+      j.sections === undefined ||
+        (Array.isArray(j.sections) &&
+          j.sections.length <= 60 &&
+          j.sections.every((section) => {
+            if (!section || !slug(section.id)) return false;
+            if (section.type === "text") return text(section.text, 20000);
+            if (section.type !== "image" && section.type !== "video") return false;
+            return (
+              typeof section.src === "string" &&
+              byUrl.get(section.src)?.type === section.type &&
+              text(section.alt) &&
+              (section.caption === undefined || text(section.caption))
+            );
+          })),
+      "Each journal section needs its text, or a photograph or video from the media library.",
     );
     check(
       ["published", "draft"].includes(j.status) &&

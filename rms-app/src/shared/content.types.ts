@@ -47,6 +47,10 @@ export type Product = {
   featured?: boolean;
   status: "active" | "draft";
 };
+/** A part of a journal story after the opening text: more writing, a photograph or a video. */
+export type JournalSection =
+  | { id: string; type: "text"; text: string }
+  | { id: string; type: "image" | "video"; src: string; alt: string; caption?: string };
 export type Journal = {
   id: string;
   title: string;
@@ -56,6 +60,8 @@ export type Journal = {
   hover: string;
   alt: string;
   body: string;
+  /** Shown in order after `body`. Older stories have none. */
+  sections?: JournalSection[];
   status: "published" | "draft";
   featured: boolean;
   readMinutes: number;

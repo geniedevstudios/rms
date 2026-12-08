@@ -31,6 +31,9 @@ export function references(content) {
   content.journals.forEach((j) => {
     add(j.image, j.title);
     add(j.hover, j.title + " hover");
+    (Array.isArray(j.sections) ? j.sections : []).forEach((section, index) => {
+      if (section?.type === "image" || section?.type === "video") add(section.src, `${j.title} section ${index + 1}`);
+    });
   });
   add(content.promotions?.banner?.image, "Announcement banner");
   add(content.promotions?.popup?.image, "Promotional popup");
