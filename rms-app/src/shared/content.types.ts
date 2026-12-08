@@ -147,8 +147,8 @@ export type Content = {
     alt: string;
     description: string;
   }[];
-  /** Photographs in the gallery after the founder story on Our world. */
-  aboutGallery?: { id: string; src: string; alt: string }[];
+  /** Photographs and videos in the gallery just before the founder story on Our world. No type means an image. */
+  aboutGallery?: { id: string; src: string; alt: string; type?: "image" | "video" }[];
   categoryCards: {
     id: string;
     title: string;

@@ -33,7 +33,7 @@ export function Cart() {
                 <Link to={piecePath(product)}>{product.name}</Link>
                 <p>{pieceLine(item.color || colourway?.color, item.size)}</p>
                 {isPreorder(product, colourway, item.size) && (
-                  <p className="bag-preorder">Pre-order · ships in about {preorderDays(product)} days</p>
+                  <p className="bag-preorder">Pre-order · delivered in about {preorderDays(product)} days</p>
                 )}
                 <span><PriceTag product={product} colourwayId={item.colourwayId || colourway?.id} /></span>
                 <div className="quantity">

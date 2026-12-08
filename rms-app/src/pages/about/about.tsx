@@ -9,6 +9,7 @@ import { AtelierVideo, FilmLines } from "../../components/atelier-video/atelier-
 import { Link } from "../../routing/link";
 import { StudioMap } from "./studio-map";
 import { optimizedImage } from "../../shared/media-url.mjs";
+import { GalleryVideo } from "./gallery-video";
 export function About() {
   const { openDialog } = useDialogs();
   const onFilm = () => openDialog({ type: "film", place: "about" });
@@ -91,6 +92,37 @@ export function About() {
           style that is intentional, adaptable and distinctly personal.
         </p>
       </section>
+      {gallery.length > 0 && (
+        <section className="about-gallery" aria-labelledby="about-gallery-title">
+          <div className="about-gallery-intro">
+            <span className="eyebrow">THE GALLERY</span>
+            <h2 id="about-gallery-title">
+              Moments
+              <br />
+              <em>from our world.</em>
+            </h2>
+          </div>
+          {/* A grid on larger screens; a swipeable row on phones. */}
+          <div className="about-gallery-grid" tabIndex={0} aria-label="Gallery">
+            {gallery.map((photo) => (
+              <figure key={photo.id}>
+                {photo.type === "video" ? (
+                  <GalleryVideo src={photo.src} label={photo.alt} />
+                ) : (
+                <img
+                  src={optimizedImage(photo.src, 900)}
+                  srcSet={[480, 900, 1400].map((width) => `${optimizedImage(photo.src, width)} ${width}w`).join(", ")}
+                  sizes="(max-width: 760px) 80vw, 33vw"
+                  alt={photo.alt}
+                  loading="lazy"
+                  decoding="async"
+                />
+                )}
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="founder">
         <img
           src={mediaSlot("founder").src}
@@ -109,33 +141,6 @@ export function About() {
           </p>
         </div>
       </section>
-      {gallery.length > 0 && (
-        <section className="about-gallery" aria-labelledby="about-gallery-title">
-          <div className="about-gallery-intro">
-            <span className="eyebrow">THE GALLERY</span>
-            <h2 id="about-gallery-title">
-              Moments
-              <br />
-              <em>from our world.</em>
-            </h2>
-          </div>
-          {/* A grid on larger screens; a swipeable row on phones. */}
-          <div className="about-gallery-grid" tabIndex={0} aria-label="Gallery photographs">
-            {gallery.map((photo) => (
-              <figure key={photo.id}>
-                <img
-                  src={optimizedImage(photo.src, 900)}
-                  srcSet={[480, 900, 1400].map((width) => `${optimizedImage(photo.src, width)} ${width}w`).join(", ")}
-                  sizes="(max-width: 760px) 80vw, 33vw"
-                  alt={photo.alt}
-                  loading="lazy"
-                  decoding="async"
-                />
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
       <section className="manifesto studio-break">
         <span className="eyebrow">BY APPOINTMENT</span>
         <h2>

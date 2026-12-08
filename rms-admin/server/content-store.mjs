@@ -430,8 +430,16 @@ export function validateContent(c, media) {
     c.aboutGallery === undefined ||
       (Array.isArray(c.aboutGallery) &&
         c.aboutGallery.length <= 24 &&
-        c.aboutGallery.every((s) => s && slug(s.id) && s.src && image(s.src) && text(s.alt))),
-    "The Our world gallery takes up to 24 photographs from the media library.",
+        c.aboutGallery.every(
+          (s) =>
+            s &&
+            slug(s.id) &&
+            s.src &&
+            text(s.alt) &&
+            (s.type === undefined || s.type === "image" || s.type === "video") &&
+            byUrl.get(s.src)?.type === (s.type || "image"),
+        )),
+    "The Our world gallery takes up to 24 photographs or videos from the media library.",
   );
   for (const s of c.categoryCards)
     check(

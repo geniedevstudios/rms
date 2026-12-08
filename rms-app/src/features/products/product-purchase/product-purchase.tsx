@@ -107,8 +107,8 @@ export function ProductPurchase({
       {!soldOut && (preordering || (!size && someSizesPreorder)) && (
         <p className="preorder-note" role="status">
           {preordering
-            ? `Pre-order: made for you and shipped in about ${preorderDays(product)} days.`
-            : `Sizes marked with a dot are pre-order and ship in about ${preorderDays(product)} days.`}
+            ? `Pre-order: made for you and delivered to you in about ${preorderDays(product)} days.`
+            : `Sizes marked with a dot are pre-order and delivered to you in about ${preorderDays(product)} days.`}
         </p>
       )}
       {sizeError && (

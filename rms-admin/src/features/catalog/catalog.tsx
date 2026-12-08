@@ -511,7 +511,7 @@ export function Catalog({
                     />
                   </Field>
                   {editing.preorder && (
-                    <Field label="Pre-orders ship in · days">
+                    <Field label="Pre-orders delivered in · days">
                       <input
                         type="number"
                         min="1"

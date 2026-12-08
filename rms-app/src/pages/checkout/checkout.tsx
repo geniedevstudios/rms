@@ -361,7 +361,7 @@ export function Checkout() {
                 <div>
                   <h3>{p.name}</h3>
                   <p>{pieceLine(item.color || colourway?.color, item.size, item.quantity)}</p>
-                  {isPreorder(p, colourway, item.size) && <p>Pre-order · ships in about {preorderDays(p)} days</p>}
+                  {isPreorder(p, colourway, item.size) && <p>Pre-order · delivered in about {preorderDays(p)} days</p>}
                   <span><PriceTag product={p} colourwayId={item.colourwayId || colourway?.id} quantity={item.quantity} /></span>
                 </div>
               </div>

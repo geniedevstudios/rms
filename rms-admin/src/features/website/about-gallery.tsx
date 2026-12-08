@@ -6,7 +6,7 @@ import { MediaPicker } from "../media/media-picker";
 
 const limit = 24;
 
-/** The photographs shown after the founder story on Our world. Empty means the section is hidden. */
+/** The photographs and videos shown just before the founder story on Our world. Empty means the section is hidden. */
 export function AboutGalleryEditor() {
   const { content, update } = useContent();
   const [adding, setAdding] = useState(false);
@@ -25,18 +25,18 @@ export function AboutGalleryEditor() {
     <>
       <div className="placement-page placement-subsection">
         <h3>
-          Gallery — after the founder story <span className="count">{photos.length}</span>
+          Gallery — before the founder story <span className="count">{photos.length}</span>
         </h3>
         <p>
-          Photographs shown in a grid after Mimi’s profile, and as a swipeable row on phones. The section stays
-          hidden until you add one. Up to {limit}.
+          Photographs and videos shown in a grid just before Mimi’s profile, and as a swipeable row on phones. Videos
+          play silently on a loop, like moving photographs. The section stays hidden until you add one. Up to {limit}.
         </p>
       </div>
       <div className="about-gallery-editor">
         {photos.map((photo, index) => (
           <section key={photo.id} className="panel about-gallery-tile">
-            <Thumb src={photo.src} alt={photo.alt} />
-            <Field label="Alternative text">
+            <Thumb src={photo.src} alt={photo.alt} video={photo.type === "video"} />
+            <Field label={photo.type === "video" ? "What the video shows" : "Alternative text"}>
               <input
                 value={photo.alt}
                 maxLength={500}
@@ -53,7 +53,7 @@ export function AboutGalleryEditor() {
                 type="button"
                 className="icon-button"
                 disabled={!index}
-                aria-label={`Move photograph ${index + 1} earlier`}
+                aria-label={`Move item ${index + 1} earlier`}
                 onClick={() => move(index, -1)}
               >
                 <ArrowLeft size={16} />
@@ -62,7 +62,7 @@ export function AboutGalleryEditor() {
                 type="button"
                 className="icon-button"
                 disabled={index === photos.length - 1}
-                aria-label={`Move photograph ${index + 1} later`}
+                aria-label={`Move item ${index + 1} later`}
                 onClick={() => move(index, 1)}
               >
                 <ArrowRight size={16} />
@@ -70,7 +70,7 @@ export function AboutGalleryEditor() {
               <button
                 type="button"
                 className="icon-button danger"
-                aria-label={`Remove photograph ${index + 1} from the gallery`}
+                aria-label={`Remove item ${index + 1} from the gallery`}
                 onClick={() =>
                   update((c) => {
                     c.aboutGallery = (c.aboutGallery ?? []).filter((entry) => entry.id !== photo.id);
@@ -85,19 +85,18 @@ export function AboutGalleryEditor() {
         {photos.length < limit && (
           <button type="button" className="panel about-gallery-add" onClick={() => setAdding(true)}>
             <Plus size={18} />
-            Add a photograph
+            Add a photograph or video
           </button>
         )}
       </div>
       {adding && (
         <MediaPicker
-          kind="image"
           onClose={() => setAdding(false)}
           onSelect={(media) =>
             update((c) => {
               const list = c.aboutGallery ?? [];
               if (list.length >= limit) return;
-              c.aboutGallery = [...list, { id: crypto.randomUUID(), src: media.url, alt: media.alt }];
+              c.aboutGallery = [...list, { id: crypto.randomUUID(), src: media.url, alt: media.alt, type: media.type }];
             })
           }
         />

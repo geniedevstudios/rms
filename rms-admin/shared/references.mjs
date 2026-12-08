@@ -6,7 +6,7 @@ export function references(content) {
   content.hero.slides.forEach((s) => add(s.src, "Home hero"));
   content.slots.forEach((s) => add(s.src, s.label));
   (Array.isArray(content.aboutGallery) ? content.aboutGallery : []).forEach((s, index) =>
-    add(s.src, "Our world gallery photograph " + (index + 1)),
+    add(s.src, "Our world gallery item " + (index + 1)),
   );
   content.categoryCards.forEach((s) => {
     add(s.image, s.title + " category");

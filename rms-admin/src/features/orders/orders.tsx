@@ -223,7 +223,7 @@ export function StudioOrders() {
                         {[item.color, item.size, `Qty ${item.quantity}`].filter(Boolean).join(" · ")}
                       </p>
                       {item.preorder && (
-                        <p className="order-preorder">Pre-order · ships in about {item.preorderDays || 21} days</p>
+                        <p className="order-preorder">Pre-order · delivered in about {item.preorderDays || 21} days</p>
                       )}
                     </div>
                     <span>{money(item.price * item.quantity)}</span>
