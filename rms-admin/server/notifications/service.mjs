@@ -11,6 +11,18 @@ import { readJsonIfPresent } from "../studio-db.mjs";
 const HOUR = 3600000;
 const TOKEN = /^[a-f0-9]{64}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * The studio address(es) from RMS_NOTIFICATION_EMAIL / RMS_ADMIN_EMAIL. Accepts one address or
+ * several separated by commas, semicolons or spaces, and ignores stray quotes or "Name <a@b>"
+ * wrappers, so a value pasted into Vercel can't silently stop studio emails.
+ */
+export function studioRecipients(value) {
+  const found = String(value || "")
+    .split(/[,;\s]+/)
+    .map((part) => part.replace(/^[<"']+|[>"']+$/g, "").trim().toLowerCase())
+    .filter((part) => emailPattern.test(part));
+  return [...new Set(found)];
+}
 function publicUrl(value) {
   try {
     const url = new URL(value);
@@ -150,8 +162,8 @@ export function createNotifications({
         (kind === "consultation-confirmed" || kind === "consultation-rescheduled" || kind === "order-on-the-way" || kind === "order-delivered")
       )
         continue;
-      const to = audience === "admin" ? config.adminEmail : record.email;
-      if (!to || !emailPattern.test(to)) continue;
+      const to = audience === "admin" ? studioRecipients(config.adminEmail).join(",") : record.email;
+      if (!to || !to.split(",").every((address) => emailPattern.test(address))) continue;
       const stamp =
         kind === "consultation-confirmed" || kind === "consultation-rescheduled"
           ? `:${record.scheduledAt || ""}`
@@ -619,7 +631,7 @@ export function createNotifications({
               config.linksReady !== false &&
               config.apiKey &&
               config.from &&
-              config.adminEmail,
+              studioRecipients(config.adminEmail).length,
           );
           if (gen === generation) wakeAt = nextWake(data, ready);
           if (!ready) return;
@@ -657,7 +669,7 @@ export function createNotifications({
               );
               if (job.firstAttempt && !job.from) {
                 job.from = config.from;
-                job.replyTo = config.adminEmail;
+                job.replyTo = studioRecipients(config.adminEmail)[0];
               }
               job.from ||= config.senders?.[job.kind] || config.from;
               job.replyTo ||=
@@ -684,7 +696,7 @@ export function createNotifications({
                   },
                   body: JSON.stringify({
                     from: job.from,
-                    to: [job.to],
+                    to: String(job.to).split(","),
                     reply_to: job.replyTo,
                     subject: job.message.subject,
                     html: job.message.html,
@@ -737,7 +749,7 @@ export function createNotifications({
         const count = (state) => counts ? counts[state] : data.jobs.filter((j) => j.state === state).length;
         return {
           configured: Boolean(
-            config.apiKey && config.from && config.adminEmail,
+            config.apiKey && config.from && studioRecipients(config.adminEmail).length,
           ),
           enabled: config.enabled,
           linksReady: config.linksReady !== false,
