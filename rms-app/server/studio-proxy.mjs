@@ -82,6 +82,11 @@ export default async function proxyToStudio(req, res) {
   });
   const cookies = typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
   if (cookies.length) outgoing["set-cookie"] = cookies;
+  // Published content is the same for everyone: let the shop's edge keep it for a minute too.
+  if (path === "/api/cms/published" && response.status === 200 && !cookies.length) {
+    outgoing["cache-control"] = "public, max-age=0, must-revalidate";
+    outgoing["vercel-cdn-cache-control"] = "max-age=60, stale-while-revalidate=300";
+  }
   res.writeHead(response.status, outgoing);
   res.end(bytes);
 }

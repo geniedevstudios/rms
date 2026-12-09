@@ -425,7 +425,15 @@ export function createApi({
         return send(res, 200, { ok: true });
       }
       if (path === "/api/cms/published" && req.method === "GET") {
-        return send(res, 200, await store.readPublished());
+        // The same for every shopper, so Vercel's edge keeps it for a minute: a rush of visitors
+        // costs one studio call a minute instead of one each. Browsers still ask every time.
+        res.writeHead(200, {
+          "Content-Type": "application/json",
+          "Cache-Control": "public, max-age=0, must-revalidate",
+          "Vercel-CDN-Cache-Control": "max-age=60, stale-while-revalidate=300",
+          "X-Content-Type-Options": "nosniff",
+        });
+        return res.end(JSON.stringify(await store.readPublished()));
       }
       if (path === "/api/cms/orders" && req.method === "POST") {
         requireLaunch(req);
