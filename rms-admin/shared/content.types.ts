@@ -12,6 +12,8 @@ export type Colourway = {
   id: string;
   color: string;
   swatch: string;
+  /** A photo for the colour button, such as a fabric close-up. Wins over `swatch`. */
+  swatchImage?: string;
   image: string;
   hoverImage?: string;
   gallery?: string[];

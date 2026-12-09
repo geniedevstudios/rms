@@ -22,6 +22,7 @@ export function references(content) {
       const colour = way.color ? ` ${way.color}` : "";
       add(way.image, p.name + colour);
       add(way.hoverImage, p.name + colour + " hover");
+      add(way.swatchImage, p.name + colour + " swatch");
       (Array.isArray(way.gallery) ? way.gallery : []).forEach((url, index) =>
         add(url, p.name + colour + " photograph " + (index + 3)),
       );

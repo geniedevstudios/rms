@@ -142,3 +142,8 @@
   line-height: 1.6;
   color: var(--ink);
 }
+/* A fabric or print close-up: a little larger, so the pattern reads. */
+.colour-options .colour-photo.is-swatch {
+  width: 24px;
+  height: 24px;
+}

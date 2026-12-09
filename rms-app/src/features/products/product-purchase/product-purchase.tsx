@@ -62,7 +62,10 @@ export function ProductPurchase({
                 className={way.id === colourway.id ? "selected" : ""}
                 onClick={() => onColour(way.id)}
               >
-                {/^#[0-9a-fA-F]{6}$/.test(way.swatch) ? (
+                {way.swatchImage ? (
+                  // A fabric or print close-up chosen in the studio.
+                  <img className="colour-photo is-swatch" src={optimizedImage(way.swatchImage, 96)} alt="" loading="lazy" />
+                ) : /^#[0-9a-fA-F]{6}$/.test(way.swatch) ? (
                   <i style={{ background: way.swatch }} />
                 ) : (
                   // No colour picked in the studio: a tiny photo of that colourway stands in.

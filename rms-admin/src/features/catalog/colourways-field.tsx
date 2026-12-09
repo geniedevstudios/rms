@@ -104,6 +104,7 @@ export function commitColourways(
       id,
       color,
       swatch: color && hex.test(way.swatch) ? way.swatch : "",
+      swatchImage: color && way.swatchImage ? way.swatchImage : undefined,
       image: way.image,
       hoverImage: way.hoverImage || undefined,
       gallery: gallery.length ? gallery : undefined,
@@ -182,14 +183,20 @@ export function ColourwaysField({
                       const color = event.target.value;
                       patchWay(
                         way.draftKey,
-                        color.trim() ? { color } : { color: "", swatch: "" },
+                        color.trim() ? { color } : { color: "", swatch: "", swatchImage: "" },
                       );
                     }}
                   />
                 </Field>
                 <Field
                   label="Colour swatch"
-                  hint={way.color.trim() && !hex.test(way.swatch) ? "No swatch chosen: the shop shows a tiny photo of this colour instead." : undefined}
+                  hint={
+                    way.swatchImage
+                      ? "The swatch photo below is shown instead."
+                      : way.color.trim() && !hex.test(way.swatch)
+                        ? "No swatch chosen: the shop shows a tiny photo of this colour instead."
+                        : undefined
+                  }
                 >
                   <div className="swatch-choice">
                     {!hex.test(way.swatch) ? (
@@ -216,7 +223,7 @@ export function ColourwaysField({
                       <button
                         type="button"
                         className="text-button"
-                        onClick={() => patchWay(way.draftKey, { color: "", swatch: "" })}
+                        onClick={() => patchWay(way.draftKey, { color: "", swatch: "", swatchImage: "" })}
                       >
                         Clear colour
                       </button>
@@ -224,6 +231,17 @@ export function ColourwaysField({
                   </div>
                 </Field>
               </div>
+              {way.color.trim() && (
+                <div className="colourway-swatch-photo">
+                  <MediaField
+                    label="Swatch photo (optional)"
+                    value={way.swatchImage || ""}
+                    onChange={(media) => patchWay(way.draftKey, { swatchImage: media.url })}
+                    onClear={() => patchWay(way.draftKey, { swatchImage: "" })}
+                  />
+                  <small>A close-up of the fabric or print, shown as this colour's round button.</small>
+                </div>
+              )}
               <AvailableSizesField
                 key={way.draftKey}
                 sizes={availableSizes(way)}

@@ -51,3 +51,13 @@
     grid-template-columns: 1fr;
   }
 }
+.colourway-swatch-photo {
+  margin: 14px 0 4px;
+}
+.colourway-swatch-photo > small {
+  display: block;
+  margin-top: -6px;
+  font-size: 9px;
+  line-height: 1.6;
+  color: #9ba18d;
+}

@@ -179,6 +179,8 @@ export function validateContent(c, media) {
         );
         way.color = way.color.trim();
         way.swatch = swatch;
+        if (way.swatchImage === undefined || way.swatchImage === "") delete way.swatchImage;
+        else check(image(way.swatchImage), "The swatch photo must be an image from the library.");
         check(sizesOk(way.availableSizes), "Choose valid available sizes for each colour.");
         check(way.image && image(way.image) && image(way.hoverImage), "Each colour needs a photograph from the library.");
         check(

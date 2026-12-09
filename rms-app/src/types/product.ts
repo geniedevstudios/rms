@@ -2,6 +2,7 @@ export type Colourway = {
   id: string;
   color: string;
   swatch: string;
+  swatchImage?: string;
   image: string;
   hoverImage?: string;
   gallery?: string[];

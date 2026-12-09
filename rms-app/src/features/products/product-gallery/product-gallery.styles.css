@@ -81,3 +81,12 @@
     right: 12px;
   }
 }
+/* The other photos, already loading underneath the one on show. */
+.product-gallery > img.is-waiting {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
