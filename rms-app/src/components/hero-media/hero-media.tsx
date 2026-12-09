@@ -8,7 +8,7 @@ import { FestiveRibbon } from "../festive/festive";
 const fadeMs = 1150;
 
 export function HeroMedia() {
-  const { slides, interval, caption } = siteContent.hero;
+  const { slides, interval, caption, buttonHref } = siteContent.hero;
   const [index, setIndex] = useState(0);
   const [leaving, setLeaving] = useState<number | null>(null);
   const [paused, setPaused] = useState(
@@ -46,7 +46,8 @@ export function HeroMedia() {
         if (!event.currentTarget.contains(event.relatedTarget)) setHovering(false);
       }}
     >
-      <Link to="/collection" className="hero-media-link">
+      {/* The photo goes where the hero button goes. */}
+      <Link to={buttonHref || "/collection"} className="hero-media-link">
         {slides.map((slide, slideIndex) => {
           const active = slideIndex === index;
           const className = active
