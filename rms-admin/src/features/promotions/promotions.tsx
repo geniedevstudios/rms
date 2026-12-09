@@ -21,6 +21,7 @@ export function Promotions() {
   const [original, setOriginal] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
+  const [tab, setTab] = useState<"discounts" | "site" | "gift-cards">("discounts");
   function change(fn: (settings: PromotionSettings) => void) {
     update(c => { c.promotions ??= structuredClone(defaultPromotions); fn(c.promotions); });
   }
@@ -46,9 +47,20 @@ export function Promotions() {
   }
   const today = new Date().toISOString().slice(0, 10);
   const activeCodes = settings.codes.filter(c => c.active && (!c.expiresOn || c.expiresOn >= today)).length;
+  const showing = [settings.banner, settings.popup, ...(settings.morePopups ?? [])].filter(ad => ad?.enabled).length;
+  const giftCardsOn = content.giftCards?.enabled ?? false;
   return <>
-    <PageHeading eyebrow="A LITTLE MORE TO LOVE" title="An invitation to discover."
-      description="Create offers and give them a place in your storefront. Save and publish to make changes live." />
+    <div className="tabs centered" aria-label="Promotions">
+      <button className={tab === "discounts" ? "active" : ""} aria-current={tab === "discounts" ? "page" : undefined} onClick={() => setTab("discounts")}>
+        Discounts <span>{(content.promotions?.sales?.length ?? 0) + settings.codes.length}</span></button>
+      <button className={tab === "site" ? "active" : ""} aria-current={tab === "site" ? "page" : undefined} onClick={() => setTab("site")}>
+        Banner &amp; pop-ups <span>{showing ? `${showing} on` : "Off"}</span></button>
+      <button className={tab === "gift-cards" ? "active" : ""} aria-current={tab === "gift-cards" ? "page" : undefined} onClick={() => setTab("gift-cards")}>
+        Gift cards <span>{giftCardsOn ? "On" : "Off"}</span></button>
+    </div>
+    <PageHeading eyebrow="A LITTLE MORE TO LOVE" title={tab === "discounts" ? "Offers that feel like a gift." : tab === "site" ? "A word before they browse." : "For someone they love."}
+      description={tab === "discounts" ? "Sales take a percent off chosen pieces for set days. Promo codes are typed in at checkout." : tab === "site" ? "The slim bar above the logo, and the pop-ups that greet a visit. Save and publish to make changes live." : "Let people buy a gift card for someone, or for themselves. Save and publish to make changes live."} />
+    {tab === "discounts" && <>
     <SalesEditor />
     <section className="panel promotion-codes">
       <div className="promotion-section-heading"><div><h2>Promo codes</h2><p className="muted">{activeCodes ? `${activeCodes} active` : "None active"} · One code per order, on any piece.</p></div>
@@ -63,29 +75,12 @@ export function Promotions() {
           </div>;
         })}</div>}
     </section>
-    <GiftCardsEditor />
-    <div className="promotion-adverts">
-      <AdvertEditor kind="banner" value={settings.banner} onChange={value => change(s => { s.banner = value; })} />
-      <AdvertEditor kind="popup" title={settings.morePopups?.length ? "Pop-up 1" : undefined} value={settings.popup} onChange={value => change(s => { s.popup = value; })} />
-      {(settings.morePopups ?? []).map((ad, index) => (
-        <AdvertEditor
-          key={ad.id}
-          kind="popup"
-          title={`Pop-up ${index + 2}`}
-          value={ad}
-          onChange={value => change(s => { s.morePopups = (s.morePopups ?? []).map(item => item.id === ad.id ? { ...value, id: ad.id } : item); })}
-          onRemove={() => change(s => { s.morePopups = (s.morePopups ?? []).filter(item => item.id !== ad.id); if (!s.morePopups.length) delete s.morePopups; })}
-        />
-      ))}
-    </div>
-    {(settings.morePopups?.length ?? 0) < 9 && (
-      <div className="promotion-add-popup">
-        <button className="button secondary" onClick={() => change(s => { s.morePopups = [...(s.morePopups ?? []), { ...emptyAdvert, id: crypto.randomUUID() }]; })}>
-          <Plus size={16} /> Add another pop-up
-        </button>
-        <p className="muted">Each visit shows one pop-up. With several switched on, they take turns, so a returning visitor sees the next one.</p>
-      </div>
-    )}
+    </>}
+    {tab === "gift-cards" && <GiftCardsEditor />}
+    {tab === "site" && <>
+    <AdvertEditor kind="banner" value={settings.banner} onChange={value => change(s => { s.banner = value; })} />
+    <PopupList />
+    </>}
     {editing && <Modal title={original ? "Edit promo code" : "Create a promo code"} onClose={() => setEditing(null)}>
       <Field label="Promo code"><input maxLength={32} placeholder="WELCOME10" value={editing.code} onChange={e => setEditing({ ...editing, code: e.target.value.toUpperCase() })} /></Field>
       <Field label="Discount type"><SelectMenu label="Discount type" value={editing.type} options={[{ value: "percentage", label: "Percentage off" }, { value: "fixed", label: "Fixed amount off (GH₵)" }]} onChange={type => setEditing({ ...editing, type: type as PromoCode["type"] })} /></Field>
@@ -100,13 +95,11 @@ export function Promotions() {
   </>;
 }
 
-function AdvertEditor({ kind, value, onChange, title, onRemove }: { kind: "banner" | "popup"; value: PromotionAdvert; onChange: (value: PromotionAdvert) => void; title?: string; onRemove?: () => void }) {
+function AdvertEditor({ kind, value, onChange, bare = false }: { kind: "banner" | "popup"; value: PromotionAdvert; onChange: (value: PromotionAdvert) => void; bare?: boolean }) {
   const [removing, setRemoving] = useState(false);
   const popup = kind === "popup";
   const patch = (next: Partial<PromotionAdvert>) => onChange({ ...value, ...next });
-  return <section className="panel form-panel promotion-advert">
-    <h2>{title ?? (popup ? "Welcome popup" : "Announcement bar")}</h2>
-    <p className="muted">{popup ? "Appears on a fresh visit or refresh, once per page load. Skips checkout and order confirmation. With several pop-ups on, visits take turns." : "The slim announcement above the RIVERMINDSTYLE logo on every page."}</p>
+  const fields = <>
     <label className="promotion-toggle"><input type="checkbox" checked={value.enabled} onChange={e => patch({ enabled: e.target.checked })} /> Show on the storefront</label>
     {popup && <Field label="Top line" hint="The small title above the pop-up. Leave it empty to show only the close button."><input maxLength={80} value={value.topLine ?? "An invitation from RMS"} onChange={e => patch({ topLine: e.target.value })} /></Field>}
     {popup && <Field label="Headline"><input maxLength={120} value={value.title} onChange={e => patch({ title: e.target.value })} /></Field>}
@@ -121,8 +114,80 @@ function AdvertEditor({ kind, value, onChange, title, onRemove }: { kind: "banne
       <p>{value.message || "Your message goes here"}</p>
       {value.buttonLabel && <span>{value.buttonLabel} →</span>}
     </div>
-    <button className="button secondary" onClick={() => setRemoving(true)}><Trash2 size={15} /> Remove {popup ? "popup" : "banner"}</button>
-    {removing && <Modal title={`Remove the ${popup ? "popup" : "banner"}?`} onClose={() => setRemoving(false)}><p>This clears the advertisement from your draft. Publish to remove it from the storefront.</p><div className="modal-actions"><button className="button secondary" onClick={() => setRemoving(false)}>Keep advertisement</button><button className="button" onClick={() => { if (onRemove) onRemove(); else onChange({ ...emptyAdvert }); setRemoving(false); }}>Remove advertisement</button></div></Modal>}
+  </>;
+  if (bare) return fields;
+  return <section className="panel form-panel promotion-advert">
+    <div className="promotion-section-heading"><div><h2>Announcement bar</h2>
+      <p className="muted">The slim line above the RIVERMINDSTYLE logo, on every page.</p></div>
+      <span className={`badge ${value.enabled ? "green" : ""}`}>{value.enabled ? "On" : "Off"}</span></div>
+    <div className="promotion-banner-fields">{fields}</div>
+    <button className="button secondary" onClick={() => setRemoving(true)}><Trash2 size={15} /> Clear banner</button>
+    {removing && <Modal title="Clear the banner?" onClose={() => setRemoving(false)}><p>This empties the announcement bar in your draft. Publish to remove it from the storefront.</p><div className="modal-actions"><button className="button secondary" onClick={() => setRemoving(false)}>Keep banner</button><button className="button" onClick={() => { onChange({ ...emptyAdvert }); setRemoving(false); }}>Clear banner</button></div></Modal>}
+  </section>;
+}
+
+/** All pop-ups as one short list; each opens on its own to edit. They take turns on the shop. */
+function PopupList() {
+  const { content, update } = useContent();
+  const settings = content.promotions ?? defaultPromotions;
+  const [open, setOpen] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const change = (fn: (s: PromotionSettings) => void) =>
+    update(c => { c.promotions ??= structuredClone(defaultPromotions); fn(c.promotions); });
+  // The first pop-up lives in `popup`, the rest in `morePopups`; to the studio they are one list.
+  const popups = [{ id: "main", ad: settings.popup }, ...(settings.morePopups ?? []).map(({ id, ...ad }) => ({ id, ad: ad as PromotionAdvert }))];
+  const on = popups.filter(p => p.ad.enabled).length;
+  const save = (id: string, value: PromotionAdvert) => change(s => {
+    if (id === "main") s.popup = value;
+    else s.morePopups = (s.morePopups ?? []).map(item => item.id === id ? { ...value, id } : item);
+  });
+  function remove(id: string) {
+    change(s => {
+      const more = s.morePopups ?? [];
+      if (id === "main") {
+        // The next pop-up moves up; with none left, the first slot is simply emptied.
+        if (more.length) { const [{ id: _, ...next }, ...rest] = more; s.popup = next as PromotionAdvert; s.morePopups = rest; }
+        else s.popup = { ...emptyAdvert };
+      } else s.morePopups = more.filter(item => item.id !== id);
+      if (!s.morePopups?.length) delete s.morePopups;
+    });
+  }
+  function add() {
+    const id = crypto.randomUUID();
+    change(s => { s.morePopups = [...(s.morePopups ?? []), { ...emptyAdvert, id }]; });
+    setOpen(id);
+  }
+  const editing = popups.find(p => p.id === open);
+  const position = editing ? popups.indexOf(editing) + 1 : 0;
+  const removingIndex = popups.findIndex(p => p.id === removing);
+  return <section className="panel promotion-popups">
+    <div className="promotion-section-heading"><div><h2>Pop-ups</h2>
+      <p className="muted">{on ? `${on} switched on` : "None switched on"} · Each visit shows one. With several on, they take turns, so a returning visitor sees the next. Never on checkout.</p></div>
+      {popups.length < 10 && <button className="button" onClick={add}><Plus size={16} /> Add pop-up</button>}</div>
+    <div className="promotion-code-list">{popups.map((p, index) => {
+      const empty = !p.ad.title.trim() && !p.ad.message.trim();
+      return <div className="promotion-code promotion-popup-row" key={p.id}>
+        <div className="promotion-popup-thumb">{p.ad.image ? <Thumb src={p.ad.image} /> : <span aria-hidden="true">{index + 1}</span>}</div>
+        <div><strong className="promotion-sale-name">{p.ad.title.trim() || (empty ? "Empty pop-up" : "No headline")}</strong>
+          <p>{p.ad.message.trim() ? p.ad.message.trim().slice(0, 90) + (p.ad.message.trim().length > 90 ? "…" : "") : "No message yet"}</p>
+          <small>Pop-up {index + 1}{p.ad.buttonLabel ? ` · Button: ${p.ad.buttonLabel}` : ""}</small></div>
+        <span className={`badge ${p.ad.enabled ? "green" : ""}`}>{p.ad.enabled ? "On" : "Off"}</span>
+        <div className="row-actions">
+          <button className="button secondary" onClick={() => setOpen(p.id)}>Edit</button>
+          <button className="button secondary" onClick={() => save(p.id, { ...p.ad, enabled: !p.ad.enabled })}>{p.ad.enabled ? "Switch off" : "Switch on"}</button>
+          {!(popups.length === 1 && empty) && <button className="icon-button" aria-label={`Delete pop-up ${index + 1}`} onClick={() => setRemoving(p.id)}><Trash2 size={16} /></button>}
+        </div>
+      </div>;
+    })}</div>
+    {editing && <Modal title={`Pop-up ${position}`} onClose={() => setOpen(null)} wide>
+      <AdvertEditor bare kind="popup" value={editing.ad} onChange={value => save(editing.id, value)} />
+      <div className="modal-actions"><button className="button" onClick={() => setOpen(null)}>Done</button></div>
+    </Modal>}
+    {removing && removingIndex >= 0 && <Modal title={`Delete pop-up ${removingIndex + 1}?`} onClose={() => setRemoving(null)}>
+      <p>It leaves your draft now, and the shop when you publish.</p>
+      <div className="modal-actions"><button className="button secondary" onClick={() => setRemoving(null)}>Keep pop-up</button>
+        <button className="button" onClick={() => { remove(removing); setRemoving(null); }}>Delete pop-up</button></div>
+    </Modal>}
   </section>;
 }
 

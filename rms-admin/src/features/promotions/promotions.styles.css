@@ -64,3 +64,14 @@
 .gift-card-table code { font-size:12px; letter-spacing:.5px; white-space:nowrap; }
 .table-scroll { overflow-x:auto; }
 .promotion-preview-topline { display:block; margin:-8px 0 16px; padding-bottom:12px; border-bottom:1px solid #e8dfdd; font:16px 'Playfair Display',serif; text-align:left; }
+
+/* Banner & pop-ups tab */
+.promotion-advert { margin:24px 0; }
+.promotion-advert .promotion-section-heading { margin-bottom:4px; }
+.promotion-popups { padding:28px; margin:24px 0; }
+.promotion-popup-row { gap:18px; }
+.promotion-popup-row > div:first-child { flex:none; }
+.promotion-popup-row > div:nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; }
+.promotion-popup-thumb { width:52px; height:52px; border-radius:10px; overflow:hidden; background:#f5eeed; display:grid; place-items:center; color:#8e665d; font:20px 'Playfair Display',serif; }
+.promotion-popup-thumb img { width:100%; height:100%; object-fit:cover; }
+@media(max-width:600px) { .promotion-popups { padding:20px; } }
