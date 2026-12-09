@@ -172,6 +172,7 @@ export function Catalog({
         stock: lead.stock,
       };
       if (pieceCustom || !saved.preorder) delete saved.preorder;
+      if (saved.sizing !== "uk") delete saved.sizing;
       if (pieceCustom || (!saved.preorder && !preorderSizes) || !saved.preorderDays) delete saved.preorderDays;
       if (pieceCustom) {
         delete saved.newArrival;
@@ -561,6 +562,15 @@ export function Catalog({
             key={`${original ?? "new"}-${pieceCustom ? "custom" : "ready"}`}
             product={editing}
             trackStock={!pieceCustom}
+            onSizing={(sizing, colourways) => {
+              const lead = colourways[0];
+              patch({
+                sizing: sizing === "uk" ? "uk" : undefined,
+                colourways,
+                availableSizes: lead?.availableSizes,
+                stock: lead?.stock,
+              });
+            }}
             onChange={(colourways) => {
               const lead = colourways[0];
               patch({

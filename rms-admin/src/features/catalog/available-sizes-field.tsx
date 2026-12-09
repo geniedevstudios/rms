@@ -1,10 +1,20 @@
 import { useState } from "react";
 import chart from "../../../shared/size-guide.json";
-import { productSizes } from "../../../shared/product-sizes.mjs";
+import { letterSizes, numberSizes, shortSize } from "../../../shared/product-sizes.mjs";
 import type { SizeStock } from "../../../shared/content.types";
 import "./available-sizes-field.styles.css";
 
 type Draft = Record<string, { made: string; left: string }>;
+
+// Each size the studio can tick, with the conversion shown beneath it.
+const letterOptions = chart.map((group) => ({
+  size: group.size,
+  name: group.size,
+  hint: `UK ${group.measurements.map((row) => row.uk).join(" / ")}`,
+}));
+const numberOptions = chart.flatMap((group) =>
+  group.measurements.map((row) => ({ size: `UK ${row.uk}`, name: String(row.uk), hint: `US ${row.us} · ${group.size}` })),
+);
 
 function parseQty(value: string) {
   if (!/^\d{1,4}$/.test(value)) return null;
@@ -27,9 +37,11 @@ export function AvailableSizesField({
   sizes,
   stock,
   trackStock,
+  sizing,
   onChange,
 }: {
   sizes: string[];
+  sizing: "letters" | "uk";
   stock?: SizeStock[];
   trackStock: boolean;
   onChange: (sizes: string[], stock?: SizeStock[]) => void;
@@ -37,10 +49,12 @@ export function AvailableSizesField({
   const [chosen, setChosen] = useState(sizes);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(sizes, stock));
   const [everySize, setEverySize] = useState("");
+  const options = sizing === "uk" ? numberOptions : letterOptions;
+  const allSizes = sizing === "uk" ? numberSizes : letterSizes;
   function emit(nextChosen: string[], nextDraft: Draft) {
     setChosen(nextChosen);
     setDraft(nextDraft);
-    const ordered = productSizes.filter((size) => nextChosen.includes(size));
+    const ordered = allSizes.filter((size) => nextChosen.includes(size));
     if (!trackStock) {
       onChange(ordered);
       return;
@@ -71,7 +85,7 @@ export function AvailableSizesField({
   // "Left" follows along unless it has already moved away from "Made" through orders.
   function applyEverySize() {
     if (parseQty(everySize) == null) return;
-    const targets = chosen.length ? chosen : [...productSizes];
+    const targets = chosen.length ? chosen : [...allSizes];
     const nextDraft = { ...draft };
     for (const size of targets) {
       const row = nextDraft[size] ?? { made: "", left: "" };
@@ -120,7 +134,7 @@ export function AvailableSizesField({
         </div>
       )}
       <div className={`available-sizes-options${trackStock ? " tracks-stock" : ""}`}>
-        {chart.map((group) => {
+        {options.map((group) => {
           const on = chosen.includes(group.size);
           const row = draft[group.size] ?? { made: "", left: "" };
           return (
@@ -132,8 +146,8 @@ export function AvailableSizesField({
                   onChange={(event) => toggle(group.size, event.target.checked)}
                 />
                 <span>
-                  <strong>{group.size}</strong>
-                  <small>UK {group.measurements.map((row) => row.uk).join(" / ")}</small>
+                  <strong>{group.name}</strong>
+                  <small>{group.hint}</small>
                 </span>
               </label>
               {trackStock && on && (
@@ -146,7 +160,7 @@ export function AvailableSizesField({
                       max="9999"
                       step="1"
                       inputMode="numeric"
-                      aria-label={`How many size ${group.size} were made`}
+                      aria-label={`How many size ${shortSize(group.size)} were made`}
                       value={row.made}
                       onChange={(event) => changeMade(group.size, event.target.value)}
                     />
@@ -159,7 +173,7 @@ export function AvailableSizesField({
                       max="9999"
                       step="1"
                       inputMode="numeric"
-                      aria-label={`How many size ${group.size} are left`}
+                      aria-label={`How many size ${shortSize(group.size)} are left`}
                       value={row.left}
                       onChange={(event) =>
                         emit(chosen, {
@@ -184,9 +198,9 @@ export function AvailableSizesField({
           className="text-button"
           onClick={() => {
             const nextDraft = { ...draft };
-            for (const size of productSizes)
+            for (const size of allSizes)
               if (!nextDraft[size]) nextDraft[size] = { made: "", left: "" };
-            emit([...productSizes], nextDraft);
+            emit([...allSizes], nextDraft);
           }}
         >
           Select all

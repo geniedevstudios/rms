@@ -200,7 +200,7 @@ export function GiftCards() {
         </button>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <CurrencyNote charge={money(amount)} />
-        <p className="gift-fine">Gift cards can’t be exchanged for cash. Questions? See our <Link to="/faq" className="text-link">FAQs</Link>.</p>
+        <p className="gift-fine">Gift cards are valid for 90 days from the day they arrive and can’t be exchanged for cash. Questions? See our <Link to="/faq" className="text-link">FAQs</Link>.</p>
       </form>
     </div>
   </section>;

@@ -2,7 +2,10 @@ import { useRef, useState } from "react";
 import { readReply, problemMessage } from "../../lib/problem";
 import { useMoney } from "../currency/currency.context";
 
-type Card = { code: string; balance: number };
+type Card = { code: string; balance: number; expiresAt?: string | null; expired?: boolean };
+
+const validDay = (iso?: string | null) =>
+  iso ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Accra" }).format(new Date(iso)) : "";
 
 /** A gift card at checkout. `owed` is the total after offers; the card pays what it can of it. */
 export function useGiftCard(owed: number) {
@@ -23,6 +26,7 @@ export function useGiftCard(owed: number) {
       const next = await readReply<Card>(response, "The gift card could not be checked. Please try again.");
       if (id !== request.current) return;
       if (!(next.balance > 0)) { setCard(null); setError("This gift card has been used up."); return; }
+      if (next.expired) { setCard(null); setError(`This gift card expired on ${validDay(next.expiresAt)}.`); return; }
       setCard(next); setInput(next.code);
     } catch (reason) {
       if (id === request.current) { setCard(null); setError(problemMessage(reason, "The gift card could not be checked. Please try again.")); }
@@ -41,7 +45,7 @@ export function GiftCardField({ gift, disabled }: { gift: ReturnType<typeof useG
       onChange={e => gift.setInput(e.target.value.toUpperCase())}
       onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void gift.apply(); } }} />
       <button type="button" className="button dark" onClick={() => void gift.apply()}>{gift.busy ? "Checking…" : "Apply"}</button></div>
-    {gift.card && <p role="status">Gift card applied · {shown(gift.used)} of {shown(gift.card.balance)} used{gift.card.balance > gift.used ? `, ${shown(gift.card.balance - gift.used)} stays on the card` : ""}. <button type="button" className="text-link" onClick={gift.remove}>Remove</button></p>}
+    {gift.card && <p role="status">Gift card applied · {shown(gift.used)} of {shown(gift.card.balance)} used{gift.card.balance > gift.used ? `, ${shown(gift.card.balance - gift.used)} stays on the card` : ""}{gift.card.expiresAt && gift.card.balance > gift.used ? ` until ${validDay(gift.card.expiresAt)}` : ""}. <button type="button" className="text-link" onClick={gift.remove}>Remove</button></p>}
     {gift.error && <p className="form-error" role="alert">{gift.error}</p>}
   </fieldset>;
 }

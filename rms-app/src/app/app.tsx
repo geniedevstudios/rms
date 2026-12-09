@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FestiveSky } from "../components/festive/festive";
 import { subscribeContent } from "../content/content";
 import { AppProviders } from "./app.providers";
 import { AppRoutes } from "./app.routes";
@@ -36,6 +37,7 @@ export default function App() {
       <Toast />
       <DialogHost />
       <PromotionPopup />
+      <FestiveSky />
       <OfflineNotice />
     </AppProviders>
   );

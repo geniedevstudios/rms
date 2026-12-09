@@ -55,16 +55,16 @@
   border-bottom: 1px solid var(--muted);
   padding: 4px 0;
 }
+/* Equal columns: five letter sizes share one row; nine UK sizes wrap into even rows on phones. */
 .size-options {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(47px, 1fr));
   gap: 9px;
 }
 .size-options > button {
   height: 43px;
-  min-width: 47px;
   border: 1px solid var(--line);
   font-size: 10px;
-  flex: 1;
 }
 .size-options > button.selected {
   border-color: var(--ink);

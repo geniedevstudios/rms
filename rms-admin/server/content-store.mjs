@@ -2,7 +2,7 @@ import { readFile, mkdir, writeFile, rename } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { validatePromotions } from "./promotions.mjs";
-import { productSizes } from "../shared/product-sizes.mjs";
+import { sizesFor } from "../shared/product-sizes.mjs";
 import { orderedStock, reduceStock, stockError } from "../shared/stock.mjs";
 import { canRemoveMediaFromLibrary, isDeletableMedia } from "../shared/media-url.mjs";
 import { references } from "../shared/references.mjs";
@@ -36,15 +36,17 @@ export function publicContent(content) {
   const result = structuredClone(content);
   // Promo codes stay private; checkout validates a customer-supplied code.
   if (result.promotions) result.promotions.codes = [];
+  // Shoppers see what is left, not how many were made. Pre-order sizes keep their flag so the shop offers them.
+  const publicStock = ({ size, left, preorder }) => (preorder === true ? { size, left, preorder } : { size, left });
   const publishPiece = (p) => {
     const next = { ...p };
     if (Array.isArray(next.stock))
-      next.stock = next.stock.map(({ size, left }) => ({ size, left }));
+      next.stock = next.stock.map(publicStock);
     if (Array.isArray(next.colourways))
       next.colourways = next.colourways.map((way) => ({
         ...way,
         stock: Array.isArray(way.stock)
-          ? way.stock.map(({ size, left }) => ({ size, left }))
+          ? way.stock.map(publicStock)
           : way.stock,
       }));
     return next;
@@ -144,13 +146,16 @@ export function validateContent(c, media) {
   // A cleared starter field can stay empty until its first library selection.
   const emptyStarterMedia = (url, starterUrl) => url === "" && starterUrl === "";
   const ids = new Set();
-  const sizesOk = (sizes) =>
-    sizes === undefined ||
-    (Array.isArray(sizes) &&
-      sizes.length <= productSizes.length &&
-      new Set(sizes).size === sizes.length &&
-      sizes.every((size) => productSizes.includes(size)));
   for (const p of [...c.products, ...c.customDesigns]) {
+    check(p.sizing === undefined || p.sizing === "uk", "Choose letter or UK number sizes for each piece.");
+    // Pieces in UK numbers always list their sizes; older letter pieces may predate the list.
+    const allowed = sizesFor(p);
+    const sizesOk = (sizes) =>
+      (sizes === undefined && p.sizing !== "uk") ||
+      (Array.isArray(sizes) &&
+        sizes.length <= allowed.length &&
+        new Set(sizes).size === sizes.length &&
+        sizes.every((size) => allowed.includes(size)));
     const starter = (readyToWear.has(p) ? seed.products : seed.customDesigns)
       .find((item) => item.id === p.id);
     if (p.colourways === undefined) {
@@ -473,6 +478,23 @@ export function validateContent(c, media) {
         typeof c.giftCards.image === "string" &&
         image(c.giftCards.image)),
     "Gift cards need up to 8 different whole-cedi amounts from 50 to 100,000, and a photograph from the media library.",
+  );
+  const day = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+  check(
+    c.festive === undefined ||
+      (Array.isArray(c.festive) &&
+        c.festive.length <= 2 &&
+        new Set(c.festive.map((look) => look?.season)).size === c.festive.length &&
+        c.festive.every(
+          (look) =>
+            look &&
+            (look.season === "christmas" || look.season === "valentine") &&
+            typeof look.enabled === "boolean" &&
+            day(look.from) &&
+            day(look.until) &&
+            look.from <= look.until,
+        )),
+    "Give each festive look a start date on or before its end date.",
   );
   for (const s of c.categoryCards)
     check(

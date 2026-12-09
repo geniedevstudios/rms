@@ -45,6 +45,8 @@ export type Product = {
   preorder?: "now" | "sold-out";
   /** Roughly how long pre-orders take to ship. */
   preorderDays?: number;
+  /** "uk": sizes are UK 6–22 numbers instead of S–XXL. */
+  sizing?: "uk";
   newArrival?: boolean;
   bestSeller?: boolean;
   featured?: boolean;
@@ -129,6 +131,14 @@ export type Promotions = {
   /** Further pop-ups. The shop shows one pop-up per visit, taking turns between those switched on. */
   morePopups?: (PromotionAdvert & { id: string })[];
 };
+/** A seasonal look for the shop: ribbon bar, wrapped homepage photo, and drifting stars with bows or hearts. */
+export type FestiveLook = {
+  season: "christmas" | "valentine";
+  enabled: boolean;
+  /** Shown from the start of `from` to the end of `until`, Ghana time (YYYY-MM-DD). */
+  from: string;
+  until: string;
+};
 export type FilmCopy = {
   eyebrow: string;
   title: string;
@@ -171,6 +181,7 @@ export type Content = {
   /** Photographs and videos in the gallery just before the founder story on Our world. No type means an image. */
   aboutGallery?: { id: string; src: string; alt: string; type?: "image" | "video" }[];
   giftCards?: GiftCardSettings;
+  festive?: FestiveLook[];
   categoryCards: {
     id: string;
     title: string;

@@ -1,6 +1,23 @@
 import sizeGuide from "./size-guide.json" with { type: "json" };
 
-export const productSizes = sizeGuide.map(group => group.size);
+export const letterSizes = sizeGuide.map(group => group.size);
+/** UK dress sizes, saved as "UK 6" so bags, receipts and emails read clearly. */
+export const numberSizes = sizeGuide.flatMap(group => group.measurements.map(row => `UK ${row.uk}`));
+export const productSizes = [...letterSizes, ...numberSizes];
+
+/** A piece is sized S–XXL unless the studio switched it to UK numbers. */
+export function sizingOf(piece) {
+  return piece?.sizing === "uk" ? "uk" : "letters";
+}
+
+export function sizesFor(piece) {
+  return sizingOf(piece) === "uk" ? numberSizes : letterSizes;
+}
+
+/** "UK 10" → "10" for size buttons. */
+export function shortSize(size) {
+  return size.replace(/^UK /, "");
+}
 
 // Products without saved availability predate the XXL size.
 const originalSizes = ["S", "M", "L", "XL"];

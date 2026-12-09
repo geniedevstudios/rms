@@ -9,6 +9,7 @@ type GiftCard = {
   code: string; reference: string; status: "pending" | "active"; amount: number; balance: number;
   purchaserName: string; purchaserEmail: string; recipientName: string; recipientEmail: string;
   forSelf: boolean; message: string; deliverOn: string; createdAt: string; paidAt?: string;
+  expiresAt?: string | null; expired?: boolean;
 };
 
 export const defaultGiftCards: GiftCardSettings = { enabled: false, amounts: [500, 1000, 2000, 3000], image: "", imageAlt: "" };
@@ -33,7 +34,7 @@ export function GiftCardsEditor() {
   }
   return <section className="panel promotion-gift-cards">
     <div className="promotion-section-heading"><div><h2>Gift cards</h2>
-      <p className="muted">Sold at /gift-cards. The buyer chooses an amount, who it’s for, a message, and the day it’s emailed. It’s spent at checkout like money, over one order or several.</p></div></div>
+      <p className="muted">Sold at /gift-cards. The buyer chooses an amount, who it’s for, a message, and the day it’s emailed. It’s spent at checkout like money, over one order or several, within 90 days of arriving.</p></div></div>
     <label className="promotion-toggle"><input type="checkbox" checked={settings.enabled} onChange={e => change(s => { s.enabled = e.target.checked; })} /> Sell gift cards on the shop</label>
     <div className="gift-amounts" aria-label="Gift card amounts">
       {settings.amounts.map(value => <span className="gift-amount" key={value}>{cedis(value)}
@@ -62,7 +63,7 @@ function GiftCardsSold() {
     <h3>Bought</h3>
     {error ? <p className="error">{error}</p> : !cards ? <p className="muted">Loading…</p> : !paid.length ? <p className="promotion-empty">No gift cards bought yet.</p> :
       <div className="table-scroll"><table className="gift-card-table">
-        <thead><tr><th>Code</th><th>Amount</th><th>Left</th><th>For</th><th>Bought by</th><th>Sending</th></tr></thead>
+        <thead><tr><th>Code</th><th>Amount</th><th>Left</th><th>For</th><th>Bought by</th><th>Sending</th><th>Expires</th></tr></thead>
         <tbody>{paid.map(c => <tr key={c.code}>
           <td><code>{c.code}</code></td>
           <td>{cedis(c.amount)}</td>
@@ -70,6 +71,7 @@ function GiftCardsSold() {
           <td>{c.forSelf ? <span className="muted">Themself</span> : <>{c.recipientName}<br /><small className="muted">{c.recipientEmail}</small></>}</td>
           <td>{c.purchaserName}<br /><small className="muted">{c.purchaserEmail}</small></td>
           <td>{c.deliverOn ? day(c.deliverOn) : c.paidAt ? `Sent ${day(c.paidAt)}` : "Right away"}</td>
+          <td>{!c.expiresAt ? "—" : c.expired ? <span className="muted">Expired {day(c.expiresAt)}</span> : day(c.expiresAt)}</td>
         </tr>)}</tbody>
       </table></div>}
   </div>;

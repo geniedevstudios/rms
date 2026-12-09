@@ -75,3 +75,14 @@
 .promotion-popup-thumb { width:52px; height:52px; border-radius:10px; overflow:hidden; background:#f5eeed; display:grid; place-items:center; color:#8e665d; font:20px 'Playfair Display',serif; }
 .promotion-popup-thumb img { width:100%; height:100%; object-fit:cover; }
 @media(max-width:600px) { .promotion-popups { padding:20px; } }
+
+/* Festive looks: one card per season. */
+.festive-looks { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px; margin-top:18px; }
+.festive-look { padding:20px; border:1px solid #e8dfdd; border-radius:12px; }
+.festive-look.is-on { border-color:#b990a1; background:#fbf5f6; }
+.festive-look-heading { display:flex; align-items:center; gap:10px; }
+.festive-look-heading i { width:14px; height:14px; border-radius:50%; flex:none; }
+.festive-look-heading h3 { margin:0; flex:1; font-size:15px; }
+.festive-look > p { font-size:12px; line-height:1.7; margin:10px 0 0; }
+.festive-preview { display:inline-flex; align-items:center; gap:4px; margin-top:12px; }
+.badge.amber { background:#f6ead5; color:#7a5414; }

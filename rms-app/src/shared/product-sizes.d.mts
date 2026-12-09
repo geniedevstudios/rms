@@ -1,4 +1,9 @@
+export const letterSizes: string[];
+export const numberSizes: string[];
 export const productSizes: string[];
+export function sizingOf(piece: { sizing?: "uk" } | null | undefined): "letters" | "uk";
+export function sizesFor(piece: { sizing?: "uk" } | null | undefined): string[];
+export function shortSize(size: string): string;
 export function availableSizes(product: { availableSizes?: string[] }): string[];
 type PreorderPiece = { preorder?: "now" | "sold-out"; preorderDays?: number; leadDays?: number } | null | undefined;
 type SizedWay = { availableSizes?: string[]; stock?: { size: string; left: number }[] };

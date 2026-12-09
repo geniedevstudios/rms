@@ -7,11 +7,11 @@ export type Colourway = {
   hoverImage?: string;
   gallery?: string[];
   availableSizes?: string[];
-  stock?: { size: string; left: number }[];
+  stock?: { size: string; left: number; preorder?: true }[];
 };
 export type Product = {
   availableSizes?: string[];
-  stock?: { size: string; left: number }[];
+  stock?: { size: string; left: number; preorder?: true }[];
   colourways?: Colourway[];
   id: string;
   previousIds?: string[];
@@ -30,6 +30,7 @@ export type Product = {
   leadDays?: number;
   preorder?: "now" | "sold-out";
   preorderDays?: number;
+  sizing?: "uk";
   newArrival?: boolean;
   bestSeller?: boolean;
   featured?: boolean;

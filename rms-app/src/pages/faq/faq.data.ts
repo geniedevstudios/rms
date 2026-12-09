@@ -37,6 +37,11 @@ export const faqTopics: { topic: string; questions: { question: string; answer: 
           "Enter the code under Gift card at checkout. If your order costs more than the card, you pay the rest with Paystack. If it costs less, the balance stays on the card for next time.",
       },
       {
+        question: "Does a gift card expire?",
+        answer:
+          "Yes. A gift card is valid for 90 days from the day it arrives in the inbox. The date is written in the gift card email, and checkout shows it when you apply the code.",
+      },
+      {
         question: "How do I check what is left on my card?",
         answer: "Enter the code under Gift card at checkout. It shows how much is left before you pay.",
       },

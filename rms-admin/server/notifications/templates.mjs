@@ -297,6 +297,8 @@ function giftCardMessage(kind, record, audience, config) {
   const base = config.storefrontUrl.replace(/\/$/, "");
   const from = record.purchaserName || "Someone";
   const sending = record.deliverOn ? `On ${dayWritten(record.deliverOn)}` : "Right after payment";
+  // 90 days from reaching the recipient. Emails queued before expiry existed carry no date.
+  const validUntil = /^\d{4}-\d{2}-\d{2}/.test(record.expiresAt || "") ? dayWritten(record.expiresAt.slice(0, 10)) : "";
   // The buyer of a gift for someone else never sees the code: it stays the recipient's surprise.
   const showCode = admin || kind === "gift-card" || record.forSelf;
   const card = giftCardHtml(record) + (showCode ? giftCodeHtml(record.code) : "");
@@ -312,7 +314,7 @@ function giftCardMessage(kind, record, audience, config) {
     lead = record.forSelf
       ? `Your RIVERMINDSTYLE gift card of ${money(record.amount)} is ready to use.`
       : `${from} has sent you a RIVERMINDSTYLE gift card of ${money(record.amount)}.`;
-    const how = "Enter the code under Gift card at checkout on rivermindstyle.com. Use it over one order or several until the balance runs out.";
+    const how = `Enter the code under Gift card at checkout on rivermindstyle.com. Use it over one order or several until the balance runs out${validUntil ? `. It’s valid until ${validUntil}.` : "."}`;
     details = card + note + paragraph(how);
     lines.push(`Hello ${record.recipientName || "there"},`, lead);
     if (record.message) lines.push(`${record.forSelf ? "Message" : `A note from ${from}`}: ${record.message}`);
@@ -331,12 +333,13 @@ function giftCardMessage(kind, record, audience, config) {
     const facts = [
       ["FOR", `${record.recipientName} · ${record.recipientEmail}`],
       ["SENDING", sending],
+      ...(validUntil ? [["VALID UNTIL", validUntil]] : []),
       ["REFERENCE", record.id],
     ];
     details = card + note + `<div style="margin-top:22px;padding:22px;background:#f7f6f4;text-align:left;">${facts.map(([k, v], i) => `<div style="${i ? "margin-top:16px;" : ""}">${label(k)}${paragraph(v)}</div>`).join("")}</div>` +
       (admin ? "" : paragraph(`The code goes only to ${record.recipientName}, so the gift stays a surprise.`));
     lines.push(admin ? lead : `Hello ${record.purchaserName || "there"},`, ...(admin ? [] : [lead]),
-      `Gift card: ${money(record.amount)}`, ...(showCode ? [`Code: ${record.code}`] : []), `For: ${record.recipientName} · ${record.recipientEmail}`, `Sending: ${sending}`);
+      `Gift card: ${money(record.amount)}`, ...(showCode ? [`Code: ${record.code}`] : []), `For: ${record.recipientName} · ${record.recipientEmail}`, `Sending: ${sending}`, ...(validUntil ? [`Valid until: ${validUntil}`] : []));
     if (record.message) lines.push(`Message: ${record.message}`);
     lines.push(`Reference: ${record.id}`);
     cta = admin ? "OPEN THE STUDIO" : "VISIT RIVERMINDSTYLE";

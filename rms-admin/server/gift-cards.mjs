@@ -17,6 +17,19 @@ export function normalizeGiftCode(value) {
 }
 const cents = (value) => Math.round(Number(value) * 100) / 100;
 
+export const giftCardDays = 90;
+/** A card lasts 90 days from reaching its recipient: 08:00 Ghana time on a chosen day, otherwise the moment it was paid. */
+export function giftCardExpiry(card) {
+  const paid = Date.parse(card?.paidAt || card?.createdAt || "");
+  const delivered = card?.deliverOn ? Date.parse(`${card.deliverOn}T08:00:00Z`) : NaN;
+  const start = Math.max(Number.isFinite(paid) ? paid : 0, Number.isFinite(delivered) ? delivered : 0);
+  return start ? new Date(start + giftCardDays * 86400000).toISOString() : null;
+}
+export function giftCardExpired(card, now = Date.now()) {
+  const expiry = giftCardExpiry(card);
+  return !!expiry && now >= Date.parse(expiry);
+}
+
 /** Gift cards kept in a JSON file, for local work without Supabase. */
 export function createGiftCardStore(directory) {
   const file = resolve(directory, "gift-cards.json");

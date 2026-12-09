@@ -8,7 +8,7 @@ import { quoteCheckout, personalCodePattern } from "../promotions.mjs";
 import { countryCode, countryName } from "../countries.mjs";
 import { consultationFee } from "../consultations.mjs";
 import { readJsonIfPresent } from "../studio-db.mjs";
-import { newGiftCode, normalizeGiftCode } from "../gift-cards.mjs";
+import { giftCardExpired, giftCardExpiry, newGiftCode, normalizeGiftCode } from "../gift-cards.mjs";
 const HOUR = 3600000;
 const TOKEN = /^[a-f0-9]{64}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -132,6 +132,7 @@ export function createNotifications({
     const personal = personalCodePattern.test(code) && offers ? await offers.find(code) : null;
     return withGiftCard(quoteCheckout(published, body, now(), { personal, email }), body?.giftCard);
   }
+  const dayOf = (iso) => new Intl.DateTimeFormat("en-GH", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Accra" }).format(new Date(iso));
   // A gift card pays what it can of the total after offers; the rest goes through Paystack.
   async function withGiftCard(quote, value) {
     if (!value) return quote;
@@ -140,6 +141,7 @@ export function createNotifications({
     if (!card || card.status !== "active")
       throw new HttpError(400, "We couldn’t find that gift card. Check the code and try again.");
     if (!(card.balance > 0)) throw new HttpError(400, "This gift card has been used up.");
+    if (giftCardExpired(card, now())) throw new HttpError(400, `This gift card expired on ${dayOf(giftCardExpiry(card))}.`);
     const giftAmount = Math.round(Math.min(card.balance, quote.total) * 100) / 100;
     return { ...quote, giftCard: code, giftAmount, total: Math.round((quote.total - giftAmount) * 100) / 100 };
   }
@@ -162,7 +164,7 @@ export function createNotifications({
   function enqueueGiftCard(data, card) {
     const at = card.deliverOn ? Math.max(now(), Date.parse(`${card.deliverOn}T08:00:00Z`)) : now();
     const base = {
-      id: card.reference, code: card.code, amount: card.amount, forSelf: card.forSelf, message: card.message, design: card.design,
+      id: card.reference, code: card.code, expiresAt: giftCardExpiry(card), amount: card.amount, forSelf: card.forSelf, message: card.message, design: card.design,
       deliverOn: card.deliverOn, purchaserName: card.purchaserName, purchaserEmail: card.purchaserEmail,
       recipientName: card.recipientName, recipientEmail: card.recipientEmail,
     };
@@ -408,7 +410,7 @@ export function createNotifications({
       const card = code && giftCards ? await giftCards.find(code) : null;
       if (!card || card.status !== "active")
         throw new HttpError(404, "We couldn’t find that gift card. Check the code and try again.");
-      return { code, balance: card.balance, amount: card.amount };
+      return { code, balance: card.balance, amount: card.amount, expiresAt: giftCardExpiry(card), expired: giftCardExpired(card, now()) };
     },
     /** Saves an unpaid gift card and opens its Paystack payment. */
     async buyGiftCard(body) {
@@ -480,8 +482,9 @@ export function createNotifications({
         recipientEmail: card.recipientEmail, deliverOn: card.deliverOn, purchaserName: card.purchaserName,
         message: card.message, design: card.design || "burgundy" };
     },
-    giftCards() {
-      return giftCards ? giftCards.list() : [];
+    async giftCards() {
+      if (!giftCards) return [];
+      return (await giftCards.list()).map((card) => ({ ...card, expiresAt: giftCardExpiry(card), expired: giftCardExpired(card, now()) }));
     },
     async startConsultation(booking) {
       if (!config.paystackSecret) throw new HttpError(503, "Payment is not configured.");

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import type { Colourway, Product, SizeStock } from "../../../shared/content.types";
-import { availableSizes } from "../../../shared/product-sizes.mjs";
+import { availableSizes, sizingOf } from "../../../shared/product-sizes.mjs";
 import { createContentHandle } from "../../lib/content-handle";
 import { MediaField } from "../media/media-picker";
 import { AvailableSizesField } from "./available-sizes-field";
@@ -121,22 +121,53 @@ export function ColourwaysField({
   product,
   trackStock,
   onChange,
+  onSizing,
 }: {
   product: Product;
   trackStock: boolean;
   onChange: (colourways: Colourway[]) => void;
+  /** Letters (S–XXL) or UK numbers (6–22) for the whole piece; the sizes ticked so far are cleared. */
+  onSizing: (sizing: "letters" | "uk", colourways: Colourway[]) => void;
 }) {
+  const sizing = sizingOf(product);
   const [draft, setDraft] = useState<Draft[]>(() =>
     colourwaysFrom(product).map((way) => ({ ...way, draftKey: way.id || crypto.randomUUID() })),
   );
-  function emit(next: Draft[]) {
-    setDraft(next);
-    onChange(next.map((way) => {
+  function plain(next: Draft[]) {
+    return next.map((way) => {
       const { draftKey, ...colour } = way;
       void draftKey;
       return colour;
-    }));
+    });
   }
+  function emit(next: Draft[]) {
+    setDraft(next);
+    onChange(plain(next));
+  }
+  function switchSizing(next: "letters" | "uk") {
+    if (next === sizing) return;
+    const entered = draft.some((way) => way.stock?.length);
+    if (
+      entered &&
+      !confirm(
+        `Switch to ${next === "uk" ? "UK number sizes (6–22)" : "letter sizes (S–XXL)"}? The sizes and quantities entered for ${draft.length > 1 ? "every colour" : "this piece"} will be cleared.`,
+      )
+    )
+      return;
+    const cleared = draft.map((way) => ({ ...way, availableSizes: [], stock: [] }));
+    setDraft(cleared);
+    onSizing(next, plain(cleared));
+  }
+  // A newly added colour is brought into view with its name ready to type, so nobody scrolls for it.
+  const [fresh, setFresh] = useState<string | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!fresh) return;
+    const card = list.current?.querySelector<HTMLElement>(`[data-colour="${fresh}"]`);
+    card?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    card?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    setFresh(null);
+  }, [fresh]);
   function patchWay(draftKey: string, patch: Partial<Colourway>) {
     emit(draft.map((way) => (way.draftKey === draftKey ? { ...way, ...patch } : way)));
   }
@@ -150,18 +181,29 @@ export function ColourwaysField({
         <button
           type="button"
           className="button secondary"
-          onClick={() =>
-            emit([
-              ...draft,
-              blank(availableSizes(draft[0] ?? {})),
-            ])
-          }
+          onClick={() => {
+            const way = blank(availableSizes(draft[0] ?? {}));
+            emit([...draft, way]);
+            setFresh(way.draftKey);
+          }}
         >
           <Plus size={15} /> Add a colour
         </button>
       </div>
+      <div className="colourways-sizing">
+        <span id="sizing-label">Sizes shown to customers</span>
+        <div className="tabs compact" role="group" aria-labelledby="sizing-label">
+          <button type="button" className={sizing === "letters" ? "active" : ""} aria-pressed={sizing === "letters"} onClick={() => switchSizing("letters")}>
+            S, M, L, XL
+          </button>
+          <button type="button" className={sizing === "uk" ? "active" : ""} aria-pressed={sizing === "uk"} onClick={() => switchSizing("uk")}>
+            UK 6–22
+          </button>
+        </div>
+      </div>
+      <div ref={list}>
       {draft.map((way, index) => (
-        <article className="colourway" key={way.draftKey}>
+        <article className="colourway" key={way.draftKey} data-colour={way.draftKey}>
           <div className="colourway-title">
             <strong>{way.color.trim() || `Colour ${index + 1}`}</strong>
             {draft.length > 1 && (
@@ -245,7 +287,8 @@ export function ColourwaysField({
                 </div>
               )}
               <AvailableSizesField
-                key={way.draftKey}
+                key={`${way.draftKey}-${sizing}`}
+                sizing={sizing}
                 sizes={availableSizes(way)}
                 stock={way.stock}
                 trackStock={trackStock}
@@ -286,6 +329,7 @@ export function ColourwaysField({
           </div>
         </article>
       ))}
+      </div>
     </section>
   );
 }

@@ -10,6 +10,7 @@ import { DestinationPicker } from "../../components/destination-picker";
 import { discounted, saleWindow } from "../../../shared/sale.mjs";
 import { createContentHandle } from "../../lib/content-handle";
 import { GiftCardsEditor } from "./gift-cards";
+import { FestiveLooks } from "./festive-looks";
 import "./promotions.styles.css";
 
 const freshCode = (): PromoCode => ({ code: "", type: "percentage", value: 10, minimumSpend: 0, expiresOn: "", active: true });
@@ -21,7 +22,7 @@ export function Promotions() {
   const [original, setOriginal] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
-  const [tab, setTab] = useState<"discounts" | "site" | "gift-cards">("discounts");
+  const [tab, setTab] = useState<"discounts" | "site" | "gift-cards" | "festive">("discounts");
   function change(fn: (settings: PromotionSettings) => void) {
     update(c => { c.promotions ??= structuredClone(defaultPromotions); fn(c.promotions); });
   }
@@ -49,6 +50,7 @@ export function Promotions() {
   const activeCodes = settings.codes.filter(c => c.active && (!c.expiresOn || c.expiresOn >= today)).length;
   const showing = [settings.banner, settings.popup, ...(settings.morePopups ?? [])].filter(ad => ad?.enabled).length;
   const giftCardsOn = content.giftCards?.enabled ?? false;
+  const festiveOn = (content.festive ?? []).some((look) => look.enabled && look.until >= today);
   return <>
     <div className="tabs centered" aria-label="Promotions">
       <button className={tab === "discounts" ? "active" : ""} aria-current={tab === "discounts" ? "page" : undefined} onClick={() => setTab("discounts")}>
@@ -57,9 +59,11 @@ export function Promotions() {
         Banner &amp; pop-ups <span>{showing ? `${showing} on` : "Off"}</span></button>
       <button className={tab === "gift-cards" ? "active" : ""} aria-current={tab === "gift-cards" ? "page" : undefined} onClick={() => setTab("gift-cards")}>
         Gift cards <span>{giftCardsOn ? "On" : "Off"}</span></button>
+      <button className={tab === "festive" ? "active" : ""} aria-current={tab === "festive" ? "page" : undefined} onClick={() => setTab("festive")}>
+        Festive look <span>{festiveOn ? "On" : "Off"}</span></button>
     </div>
-    <PageHeading eyebrow="A LITTLE MORE TO LOVE" title={tab === "discounts" ? "Offers that feel like a gift." : tab === "site" ? "A word before they browse." : "For someone they love."}
-      description={tab === "discounts" ? "Sales take a percent off chosen pieces for set days. Promo codes are typed in at checkout." : tab === "site" ? "The slim bar above the logo, and the pop-ups that greet a visit. Save and publish to make changes live." : "Let people buy a gift card for someone, or for themselves. Save and publish to make changes live."} />
+    <PageHeading eyebrow="A LITTLE MORE TO LOVE" title={tab === "discounts" ? "Offers that feel like a gift." : tab === "site" ? "A word before they browse." : tab === "festive" ? "Dressed for the season." : "For someone they love."}
+      description={tab === "discounts" ? "Sales take a percent off chosen pieces for set days. Promo codes are typed in at checkout." : tab === "site" ? "The slim bar above the logo, and the pop-ups that greet a visit. Save and publish to make changes live." : tab === "festive" ? "A ribbon, a bow and a little sparkle for the holidays. Save and publish to make changes live." : "Let people buy a gift card for someone, or for themselves. Save and publish to make changes live."} />
     {tab === "discounts" && <>
     <SalesEditor />
     <section className="panel promotion-codes">
@@ -77,6 +81,7 @@ export function Promotions() {
     </section>
     </>}
     {tab === "gift-cards" && <GiftCardsEditor />}
+    {tab === "festive" && <FestiveLooks />}
     {tab === "site" && <>
     <AdvertEditor kind="banner" value={settings.banner} onChange={value => change(s => { s.banner = value; })} />
     <PopupList />

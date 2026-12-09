@@ -1,7 +1,6 @@
 import { Ruler, ShoppingBag, Heart, Share2 } from "lucide-react";
 import type { Colourway, Product } from "../../../types/product";
-import { sizes } from "../../../data/products";
-import { sizeLabel, availableSizes, isSizeAvailable, pieceColourways } from "../../../data/size-guide";
+import { sizeLabel, sizesFor, shortSize, availableSizes, isSizeAvailable, pieceColourways } from "../../../data/size-guide";
 import { isPreorder, preorderDays, preorderMode } from "../../../shared/product-sizes.mjs";
 import { optimizedImage } from "../../../shared/media-url.mjs";
 import { quantityCap } from "../../../shared/stock.mjs";
@@ -91,18 +90,18 @@ export function ProductPurchase({
           <Ruler size={13} /> Size guide
         </button>
       </div>
-      <div className="size-options" role="group" aria-label="Select your size">
-        {sizes.map((s) => (
+      <div className="size-options" role="group" aria-label={product.sizing === "uk" ? "Select your UK size" : "Select your size"}>
+        {sizesFor(product).map((s) => (
           <button
             key={s}
             title={sizeLabel(s) + (isPreorder(product, colourway, s) ? " · Pre-order" : "")}
             aria-label={sizeLabel(s) + (isPreorder(product, colourway, s) ? " · Pre-order" : "")}
             disabled={!isSizeAvailable(colourway, s, product)}
-            className={[size === s ? "selected" : "", isPreorder(product, colourway, s) && preorderMode(product) === "sold-out" ? "is-preorder" : ""].filter(Boolean).join(" ")}
+            className={[size === s ? "selected" : "", isPreorder(product, colourway, s) && preorderMode(product) !== "now" ? "is-preorder" : ""].filter(Boolean).join(" ")}
             aria-pressed={size === s}
             onClick={() => selectSize(s)}
           >
-            {s}
+            {shortSize(s)}
           </button>
         ))}
       </div>

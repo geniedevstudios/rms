@@ -3,6 +3,7 @@ import { ArrowUpRight, Pause, Play } from "lucide-react";
 import { siteContent } from "../../content/content";
 import { Link } from "../../routing/link";
 import "./hero-media.styles.css";
+import { FestiveRibbon } from "../festive/festive";
 
 const fadeMs = 1150;
 
@@ -86,6 +87,7 @@ export function HeroMedia() {
           <span>{caption}</span>
           <ArrowUpRight size={22} />
         </div>
+      <FestiveRibbon />
       </Link>
       {(slides.length > 1 || slides[index]?.type === "video") && (
         <div className="hero-media-controls">
