@@ -458,6 +458,20 @@ export function validateContent(c, media) {
         )),
     "The Our world gallery takes up to 24 photographs or videos from the media library.",
   );
+  check(
+    c.giftCards === undefined ||
+      (c.giftCards &&
+        typeof c.giftCards.enabled === "boolean" &&
+        Array.isArray(c.giftCards.amounts) &&
+        c.giftCards.amounts.length <= 8 &&
+        new Set(c.giftCards.amounts).size === c.giftCards.amounts.length &&
+        c.giftCards.amounts.every((a) => Number.isInteger(a) && a >= 50 && a <= 100000) &&
+        (!c.giftCards.enabled || c.giftCards.amounts.length > 0) &&
+        text(c.giftCards.imageAlt) &&
+        typeof c.giftCards.image === "string" &&
+        image(c.giftCards.image)),
+    "Gift cards need up to 8 different whole-cedi amounts from 50 to 100,000, and a photograph from the media library.",
+  );
   for (const s of c.categoryCards)
     check(
       text(s.title) &&

@@ -21,6 +21,8 @@ import { Collection } from "../pages/collection/collection";
 import { Custom } from "../pages/custom/custom";
 import { CustomDesignPage } from "../pages/custom/custom-design";
 import { About } from "../pages/about/about";
+import { Faq } from "../pages/faq/faq";
+import { GiftCards } from "../pages/gift-cards/gift-cards";
 import { Journal } from "../pages/journal/journal";
 import { Contact, Delivery, Privacy, Terms } from "../pages/legal/legal";
 import { AccountPage } from "../pages/account/account-page";
@@ -39,6 +41,8 @@ const pageTitles = new Map([
   ["/terms", "Terms & Conditions"],
   ["/contact", "Contact"],
   ["/delivery", "Delivery & Returns"],
+  ["/faq", "FAQs"],
+  ["/gift-cards", "Gift cards"],
   ["/account", "Your Account"],
   ["/saved", "Saved Pieces"],
 ]);
@@ -137,6 +141,8 @@ export function AppRoutes() {
   if (pathname === "/terms") return <Terms />;
   if (pathname === "/contact") return <Contact />;
   if (pathname === "/delivery") return <Delivery />;
+  if (pathname === "/faq") return <Faq />;
+  if (pathname === "/gift-cards") return <GiftCards />;
   if (pathname === "/account") return <AccountPage />;
   if (pathname === "/saved") return <SavedPage />;
   return (

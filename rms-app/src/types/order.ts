@@ -18,6 +18,8 @@ export type Order = {
   subtotal?: number;
   discount?: number;
   promoCode?: string;
+  giftCard?: string;
+  giftAmount?: number;
   email?: string;
   paid?: boolean;
   status?: OrderStatus;

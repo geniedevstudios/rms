@@ -133,6 +133,9 @@
   border-radius: 50%;
   background: currentColor;
 }
+.preorder-note strong {
+  font-weight: 600;
+}
 .preorder-note {
   margin: 12px 0 0;
   font-size: 11px;

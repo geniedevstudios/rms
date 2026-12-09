@@ -28,6 +28,7 @@ export function saveCheckout(
   items: CartItem[],
   reference?: string,
   promoCode = "",
+  giftCard = "",
 ) {
   clearTimeout(pendingDrafts.get(form));
   const data = new FormData(form);
@@ -48,6 +49,7 @@ export function saveCheckout(
     items,
     reference,
     promoCode,
+    giftCard,
   });
 }
 export function finishCheckoutFollowup() {

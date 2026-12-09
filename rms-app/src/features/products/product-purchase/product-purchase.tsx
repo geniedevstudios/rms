@@ -106,9 +106,19 @@ export function ProductPurchase({
       {soldOut && <p className="form-error" role="status">This piece is currently sold out.</p>}
       {!soldOut && (preordering || (!size && someSizesPreorder)) && (
         <p className="preorder-note" role="status">
-          {preordering
-            ? `Pre-order: made for you and delivered to you in about ${preorderDays(product)} days.`
-            : `Sizes marked with a dot are pre-order and delivered to you in about ${preorderDays(product)} days.`}
+          {preordering ? (
+            <>
+              {/* "Pre-order now" pieces haven't sold out, they aren't made yet. */}
+              <strong>
+                {preorderMode(product) === "sold-out" ? "Sold out in your size? Pre-order is open." : "Pre-order is open."}
+              </strong>
+              <br />
+              Complete payment to secure your piece in our next production batch, delivered in about{" "}
+              {preorderDays(product)} {preorderDays(product) === 1 ? "day" : "days"}.
+            </>
+          ) : (
+            `Sizes marked with a dot are pre-order and delivered to you in about ${preorderDays(product)} days.`
+          )}
         </p>
       )}
       {sizeError && (

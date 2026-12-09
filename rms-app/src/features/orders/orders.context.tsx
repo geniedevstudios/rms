@@ -17,7 +17,7 @@ type OrdersContextValue = {
     items: CartItem[],
     id: string,
     email: string,
-    payment?: Pick<Order, "total" | "subtotal" | "discount" | "promoCode">,
+    payment?: Pick<Order, "total" | "subtotal" | "discount" | "promoCode" | "giftCard" | "giftAmount">,
   ) => Order | null;
 };
 const OrdersContext = createContext<OrdersContextValue | null>(null);

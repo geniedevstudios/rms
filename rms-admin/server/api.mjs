@@ -31,6 +31,7 @@ import { createStudioDb, readJsonIfPresent } from "./studio-db.mjs";
 import { createCustomerAccounts } from "./customers.mjs";
 import { createNewsletter } from "./newsletter.mjs";
 import { createRecords } from "./records.mjs";
+import { createGiftCardStore } from "./gift-cards.mjs";
 import { serialTask } from "./serial-task.mjs";
 import { acceptOrder, createOrderStore, orderStatuses } from "./orders.mjs";
 import {
@@ -173,7 +174,7 @@ export function createApi({
   const admins = createAdminStore(directory, adminEmail, records?.admins ?? null);
   const orderBook = records?.orders ?? createOrderStore(directory);
   const consultations = records?.consultations ?? createConsultationStore(directory);
-  const notifications = createNotifications({ directory, config: { ...notificationsConfig, apiKey: mail?.apiKey, from: mail?.from, adminEmail: notificationsConfig.adminEmail || adminEmail }, contentStore: store, orderBook, remote: records?.mail ?? null, offers: records?.offers ?? null });
+  const notifications = createNotifications({ directory, config: { ...notificationsConfig, apiKey: mail?.apiKey, from: mail?.from, adminEmail: notificationsConfig.adminEmail || adminEmail }, contentStore: store, orderBook, remote: records?.mail ?? null, offers: records?.offers ?? null, giftCards: records?.giftCards ?? createGiftCardStore(directory) });
   const secureCookie = process.env.COOKIE_SECURE === "true" || process.env.VERCEL === "1" ? "; Secure" : "";
   if (worker) {
     const notificationTimer = setInterval(() => { void notifications.tick({ auto: true }).catch((error) => console.error("RMS email worker could not finish. Pending messages will retry.", error?.stack || error?.message || error)); }, 10000);
@@ -220,6 +221,7 @@ export function createApi({
   const statusAttempts = new Map();
   const consultAttempts = new Map();
   const checkoutAttempts = new Map();
+  const giftBalanceAttempts = new Map();
   const accountAttempts = new Map();
   const newsletterAttempts = new Map();
   const calendarStates = new Map();
@@ -578,6 +580,29 @@ export function createApi({
         const saved = await notifications.complete(body.token, body.reference);
         return send(res, 200, { reference: saved.id, email: saved.email, total: saved.total, subtotal: saved.subtotal, discount: saved.discount, promoCode: saved.promoCode });
       }
+      if (path === "/api/cms/checkouts/gift-complete" && req.method === "POST") {
+        requireLaunch(req);
+        guard(checkoutAttempts, req.socket.remoteAddress, 120);
+        const body = await jsonBody(req);
+        const saved = await notifications.giftComplete(body.token, body.reference);
+        return send(res, 200, { reference: saved.id, email: saved.email, total: saved.total, subtotal: saved.subtotal, discount: saved.discount, promoCode: saved.promoCode, giftCard: saved.giftCard, giftAmount: saved.giftAmount });
+      }
+      if (path === "/api/cms/gift-cards" && req.method === "POST") {
+        requireLaunch(req);
+        guard(checkoutAttempts, req.socket.remoteAddress, 120);
+        const body = await jsonBody(req);
+        await requireMailbox(body?.purchaserEmail);
+        if (body?.forSelf !== true) await requireMailbox(body?.recipientEmail);
+        return send(res, 200, await notifications.buyGiftCard(body));
+      }
+      if (path === "/api/cms/gift-cards/confirm" && req.method === "POST") {
+        guard(checkoutAttempts, req.socket.remoteAddress, 120);
+        return send(res, 200, await notifications.confirmGiftCard((await jsonBody(req))?.reference));
+      }
+      if (path === "/api/cms/gift-cards/balance" && req.method === "POST") {
+        guard(giftBalanceAttempts, req.socket.remoteAddress, 30);
+        return send(res, 200, await notifications.giftCardBalance((await jsonBody(req))?.code));
+      }
       if (path === "/api/cms/checkouts/recover" && req.method === "POST") {
         guard(statusAttempts, req.socket.remoteAddress, 120);
         const body = await jsonBody(req);
@@ -683,6 +708,8 @@ export function createApi({
       if (path === "/api/cms/notifications" && req.method === "GET") return send(res, 200, await notifications.status());
       if (path === "/api/cms/orders" && req.method === "GET")
         return send(res, 200, await orderBook.list());
+      if (path === "/api/cms/gift-cards" && req.method === "GET")
+        return send(res, 200, await notifications.giftCards());
       const orderMatch = /^\/api\/cms\/orders\/(RMS-[A-Z0-9]{8,24})$/.exec(path);
       if (orderMatch && req.method === "PATCH") {
         const body = await jsonBody(req);

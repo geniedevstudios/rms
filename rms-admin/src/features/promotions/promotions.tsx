@@ -9,6 +9,7 @@ import { MediaField } from "../media/media-picker";
 import { DestinationPicker } from "../../components/destination-picker";
 import { discounted, saleWindow } from "../../../shared/sale.mjs";
 import { createContentHandle } from "../../lib/content-handle";
+import { GiftCardsEditor } from "./gift-cards";
 import "./promotions.styles.css";
 
 const freshCode = (): PromoCode => ({ code: "", type: "percentage", value: 10, minimumSpend: 0, expiresOn: "", active: true });
@@ -62,10 +63,29 @@ export function Promotions() {
           </div>;
         })}</div>}
     </section>
+    <GiftCardsEditor />
     <div className="promotion-adverts">
       <AdvertEditor kind="banner" value={settings.banner} onChange={value => change(s => { s.banner = value; })} />
-      <AdvertEditor kind="popup" value={settings.popup} onChange={value => change(s => { s.popup = value; })} />
+      <AdvertEditor kind="popup" title={settings.morePopups?.length ? "Pop-up 1" : undefined} value={settings.popup} onChange={value => change(s => { s.popup = value; })} />
+      {(settings.morePopups ?? []).map((ad, index) => (
+        <AdvertEditor
+          key={ad.id}
+          kind="popup"
+          title={`Pop-up ${index + 2}`}
+          value={ad}
+          onChange={value => change(s => { s.morePopups = (s.morePopups ?? []).map(item => item.id === ad.id ? { ...value, id: ad.id } : item); })}
+          onRemove={() => change(s => { s.morePopups = (s.morePopups ?? []).filter(item => item.id !== ad.id); if (!s.morePopups.length) delete s.morePopups; })}
+        />
+      ))}
     </div>
+    {(settings.morePopups?.length ?? 0) < 9 && (
+      <div className="promotion-add-popup">
+        <button className="button secondary" onClick={() => change(s => { s.morePopups = [...(s.morePopups ?? []), { ...emptyAdvert, id: crypto.randomUUID() }]; })}>
+          <Plus size={16} /> Add another pop-up
+        </button>
+        <p className="muted">Each visit shows one pop-up. With several switched on, they take turns, so a returning visitor sees the next one.</p>
+      </div>
+    )}
     {editing && <Modal title={original ? "Edit promo code" : "Create a promo code"} onClose={() => setEditing(null)}>
       <Field label="Promo code"><input maxLength={32} placeholder="WELCOME10" value={editing.code} onChange={e => setEditing({ ...editing, code: e.target.value.toUpperCase() })} /></Field>
       <Field label="Discount type"><SelectMenu label="Discount type" value={editing.type} options={[{ value: "percentage", label: "Percentage off" }, { value: "fixed", label: "Fixed amount off (GH₵)" }]} onChange={type => setEditing({ ...editing, type: type as PromoCode["type"] })} /></Field>
@@ -80,13 +100,13 @@ export function Promotions() {
   </>;
 }
 
-function AdvertEditor({ kind, value, onChange }: { kind: "banner" | "popup"; value: PromotionAdvert; onChange: (value: PromotionAdvert) => void }) {
+function AdvertEditor({ kind, value, onChange, title, onRemove }: { kind: "banner" | "popup"; value: PromotionAdvert; onChange: (value: PromotionAdvert) => void; title?: string; onRemove?: () => void }) {
   const [removing, setRemoving] = useState(false);
   const popup = kind === "popup";
   const patch = (next: Partial<PromotionAdvert>) => onChange({ ...value, ...next });
   return <section className="panel form-panel promotion-advert">
-    <h2>{popup ? "Welcome popup" : "Announcement bar"}</h2>
-    <p className="muted">{popup ? "Appears on a fresh visit or refresh, once per page load. Skips checkout and order confirmation." : "The slim announcement above the RIVERMINDSTYLE logo on every page."}</p>
+    <h2>{title ?? (popup ? "Welcome popup" : "Announcement bar")}</h2>
+    <p className="muted">{popup ? "Appears on a fresh visit or refresh, once per page load. Skips checkout and order confirmation. With several pop-ups on, visits take turns." : "The slim announcement above the RIVERMINDSTYLE logo on every page."}</p>
     <label className="promotion-toggle"><input type="checkbox" checked={value.enabled} onChange={e => patch({ enabled: e.target.checked })} /> Show on the storefront</label>
     {popup && <Field label="Headline"><input maxLength={120} value={value.title} onChange={e => patch({ title: e.target.value })} /></Field>}
     <Field label="Message"><textarea rows={popup ? 3 : 2} maxLength={1000} value={value.message} onChange={e => patch({ message: e.target.value })} /></Field>
@@ -100,7 +120,7 @@ function AdvertEditor({ kind, value, onChange }: { kind: "banner" | "popup"; val
       {value.buttonLabel && <span>{value.buttonLabel} →</span>}
     </div>
     <button className="button secondary" onClick={() => setRemoving(true)}><Trash2 size={15} /> Remove {popup ? "popup" : "banner"}</button>
-    {removing && <Modal title={`Remove the ${popup ? "popup" : "banner"}?`} onClose={() => setRemoving(false)}><p>This clears the advertisement from your draft. Publish to remove it from the storefront.</p><div className="modal-actions"><button className="button secondary" onClick={() => setRemoving(false)}>Keep advertisement</button><button className="button" onClick={() => { onChange({ ...emptyAdvert }); setRemoving(false); }}>Remove advertisement</button></div></Modal>}
+    {removing && <Modal title={`Remove the ${popup ? "popup" : "banner"}?`} onClose={() => setRemoving(false)}><p>This clears the advertisement from your draft. Publish to remove it from the storefront.</p><div className="modal-actions"><button className="button secondary" onClick={() => setRemoving(false)}>Keep advertisement</button><button className="button" onClick={() => { if (onRemove) onRemove(); else onChange({ ...emptyAdvert }); setRemoving(false); }}>Remove advertisement</button></div></Modal>}
   </section>;
 }
 

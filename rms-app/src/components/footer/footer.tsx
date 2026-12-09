@@ -1,3 +1,4 @@
+import { siteContent } from "../../content/content";
 import "./footer.styles.css";
 import { useDialogs } from "../dialogs/dialogs.context";
 import { Link } from "../../routing/link";
@@ -28,11 +29,13 @@ export function Footer() {
           <Link to="/shop?edit=new">New arrivals</Link>
           <Link to="/collection">The collection</Link>
           <Link to="/about">Our world</Link>
+          {siteContent.giftCards?.enabled && <Link to="/gift-cards">Gift cards</Link>}
         </div>
         <div className="footer-col">
           <h3>Client care</h3>
           <Link to="/contact">Contact us</Link>
           <Link to="/delivery">Delivery & returns</Link>
+          <Link to="/faq">FAQs</Link>
           <button type="button" onClick={() => openDialog({ type: "care-guide" })}>
             Care guide
           </button>

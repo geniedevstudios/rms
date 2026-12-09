@@ -29,6 +29,9 @@ type StudioOrder = {
   total: number;
   discount?: number;
   promoCode?: string;
+  giftCard?: string;
+  giftAmount?: number;
+  giftCardShort?: boolean;
   status: OrderStatus;
 };
 
@@ -230,6 +233,8 @@ export function StudioOrders() {
                   </div>
                 ))}
                 {!!open.discount && <div className="order-total"><span>Discount · {open.promoCode}</span><span>−{money(open.discount)}</span></div>}
+                {!!open.giftAmount && <div className="order-total"><span>Gift card · {open.giftCard}</span><span>−{money(open.giftAmount)}</span></div>}
+                {open.giftCardShort && <p className="error">The gift card no longer covered {money(open.giftAmount ?? 0)} when payment came in. Check with the customer.</p>}
                 <div className="order-total">
                   <span>Total</span>
                   <strong>{money(open.total)}</strong>

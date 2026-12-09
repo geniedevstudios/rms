@@ -32,8 +32,17 @@ export function validatePromotions(promotions, media) {
         sale.pieces.every((id) => typeof id === "string" && /^[a-z0-9-]{1,96}(\/[a-z0-9-]{1,96})?$/.test(id)), `Choose valid pieces for ${sale.name.trim()}.`);
     }
   }
-  for (const key of ["banner", "popup"]) {
-    const ad = promotions[key];
+  check(
+    promotions.morePopups === undefined || (Array.isArray(promotions.morePopups) && promotions.morePopups.length <= 9),
+    "Keep to 10 pop-ups or fewer.",
+  );
+  const popupIds = new Set();
+  for (const ad of promotions.morePopups ?? []) {
+    check(ad && /^[a-z0-9-]{1,64}$/.test(ad.id) && !popupIds.has(ad.id), "Each pop-up needs its own id.");
+    popupIds.add(ad.id);
+  }
+  const adverts = [["banner", promotions.banner], ["popup", promotions.popup], ...(promotions.morePopups ?? []).map((ad) => ["popup", ad])];
+  for (const [key, ad] of adverts) {
     check(ad && typeof ad.enabled === "boolean" && text(ad.title, 120) && text(ad.message, 1000) && text(ad.buttonLabel, 60) && text(ad.imageAlt) && text(ad.image, 2000), "Complete the advertisement fields.");
     check(typeof ad.buttonHref === "string" && /^\/(?!\/)[a-zA-Z0-9/?=&%._#-]*$/.test(ad.buttonHref), "Use a storefront path for advertisement links, such as /shop.");
     check(!ad.enabled || (ad.message.trim() && (key !== "popup" || ad.title.trim())), "Add a message (and a popup title) before enabling the advertisement.");

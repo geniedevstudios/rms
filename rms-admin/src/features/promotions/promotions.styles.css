@@ -36,3 +36,30 @@
 .promotion-colours button[aria-pressed="true"] { border-color:var(--green); background:var(--green); color:#fff; }
 .promotion-colours i { width:10px; height:10px; border-radius:50%; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); }
 @media(max-width:600px) { .promotion-sales { padding:20px; } .promotion-colours { padding-left:12px; } }
+
+.promotion-add-popup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+.promotion-add-popup p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.promotion-gift-cards { padding:28px; margin:24px 0; }
+.gift-amounts { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 14px; }
+.gift-amount { display:inline-flex; align-items:center; gap:6px; padding:7px 8px 7px 14px; border:1px solid var(--line); border-radius:999px; font-size:13px; }
+.gift-amount button { display:grid; place-items:center; width:22px; height:22px; padding:0; border:0; border-radius:50%; background:transparent; cursor:pointer; color:var(--muted); }
+@media (hover:hover) and (pointer:fine) { .gift-amount button:hover { background:#f1ecea; color:var(--ink, #24231f); } }
+.gift-amount-add { display:flex; gap:10px; align-items:center; max-width:380px; margin-bottom:18px; }
+.gift-amount-add input { flex:1; min-width:0; }
+.gift-cards-sold { margin-top:26px; padding-top:20px; border-top:1px solid var(--line); }
+.gift-cards-sold h3 { margin:0 0 12px; font-size:14px; }
+.gift-card-table { width:100%; border-collapse:collapse; font-size:13px; }
+.gift-card-table th { text-align:left; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); font-weight:500; padding:8px 12px 8px 0; border-bottom:1px solid var(--line); }
+.gift-card-table td { padding:12px 12px 12px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+.gift-card-table code { font-size:12px; letter-spacing:.5px; white-space:nowrap; }
+.table-scroll { overflow-x:auto; }

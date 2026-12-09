@@ -86,6 +86,7 @@ export function notificationMessage(
   imageSources = [],
   now = new Date(),
 ) {
+  if (kind === "gift-card" || kind === "gift-card-bought") return giftCardMessage(kind, record, audience, config);
   const admin = audience === "admin";
   const titles = {
     order: ["Your next chapter, confirmed.", "A new paid order."],
@@ -207,6 +208,8 @@ export function notificationMessage(
   }
   if (kind === "order") {
     if (record.discount) lines.push(`Subtotal: ${money(record.subtotal)}`, `Discount (${record.promoCode}): −${money(record.discount)}`);
+    if (record.giftAmount) lines.push(`Gift card (${record.giftCard}): −${money(record.giftAmount)}`);
+    if (admin && record.giftCardShort) lines.push(`Check this order: the gift card no longer covered ${money(record.giftAmount)} when payment was confirmed.`);
     lines.push(`Total paid: ${money(record.total)}`);
     const address = [
       record.address?.street,
@@ -227,6 +230,9 @@ export function notificationMessage(
     lines.push(`Delivery: ${localHandover}`);
     details = `<div style="margin-top:24px;padding:20px;background:#f7f6f4;text-align:left;">${paragraph(`Delivery: ${localHandover}`)}</div>`;
   }
+  if (kind === "order" && record.giftAmount)
+    details = paragraph(`Gift card (${record.giftCard}): −${money(record.giftAmount)}`) +
+      (admin && record.giftCardShort ? paragraph(`Check this order: the gift card no longer covered ${money(record.giftAmount)} when payment was confirmed.`) : "") + details;
   if (kind === "order" && record.discount)
     details = paragraph(`Subtotal: ${money(record.subtotal)} · Discount (${record.promoCode}): −${money(record.discount)}`) + details;
   if (admin && record.phone) lines.push(`Phone: ${record.phone}`);
@@ -274,6 +280,82 @@ export function verificationMessage({ name, code, storefrontUrl }) {
 <tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="gutter" width="28" bgcolor="#ecd8d7">&nbsp;</td><td height="32" bgcolor="#ffffff">&nbsp;</td><td class="gutter" width="28" bgcolor="#ecd8d7">&nbsp;</td></tr><tr><td class="gutter" width="28">&nbsp;</td><td class="panel-padding" bgcolor="#ffffff" style="padding:0 32px 40px;">
 <p style="margin:0;font:9px Arial,sans-serif;font-weight:bold;letter-spacing:3px;text-align:center;color:#555149;">YOUR RMS</p><h1 class="headline" style="margin:12px 0 0;font:normal 34px/1.15 Georgia,'Times New Roman',serif;letter-spacing:-1px;color:#24231f;text-align:center;">Confirm it's you.</h1><div style="text-align:center;">${paragraph(`Hello ${safeName},`)}${paragraph(detail)}<p style="margin:28px 0 0;font:32px/1 Georgia,'Times New Roman',serif;letter-spacing:10px;text-align:center;color:#24231f;">${escapeHtml(code)}</p></div>
 <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:28px auto 0;"><tr><td align="center" bgcolor="#4c2938"><a href="${escapeHtml(base)}" style="display:inline-block;padding:16px 32px;border:1px solid #4c2938;color:#fff;text-decoration:none;font:10px Arial;letter-spacing:2px;">VISIT RIVERMINDSTYLE</a></td></tr></table><p style="margin:22px 0 0;font:12px/1.7 Arial;color:#96928b;text-align:center;">Questions? Reply to this email. We’re here to help.</p></td><td class="gutter" width="28">&nbsp;</td></tr></table></td></tr>
+<tr><td align="center" style="padding:32px 24px 0;font:16px/1.5 Georgia;color:#77746d;">Rooted in identity. Open to the world.</td></tr><tr><td align="center" style="padding:14px 24px 0;font:11px/1.6 Arial;color:#96928b;">Connect with us<br><a href="https://www.instagram.com/rivermindstyle_/" style="color:#77746d;text-decoration:none;">@rivermindstyle_</a></td></tr><tr><td align="center" style="padding:24px 40px 28px;"><div style="border-top:1px solid #dedbd5;padding-top:18px;font:10px/1.8 Arial;color:#96928b;">© ${new Date().getFullYear()} RIVERMINDSTYLE. All rights reserved.<br><a href="${escapeHtml(base)}" style="color:#77746d;text-decoration:none;">rivermindstyle.com</a></div></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`,
+  };
+}
+
+function dayWritten(day) {
+  return new Intl.DateTimeFormat("en-GH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(`${day}T12:00:00Z`));
+}
+const label = (value) =>
+  `<p style="margin:0;font:9px Arial,sans-serif;letter-spacing:2px;color:#8a7d80;">${escapeHtml(value)}</p>`;
+
+/** The gift card itself (to the person it's for), and the buyer's and studio's notes. */
+function giftCardMessage(kind, record, audience, config) {
+  const admin = audience === "admin";
+  const base = config.storefrontUrl.replace(/\/$/, "");
+  const from = record.purchaserName || "Someone";
+  const sending = record.deliverOn ? `On ${dayWritten(record.deliverOn)}` : "Right after payment";
+  const card = `<div style="margin-top:26px;padding:30px 22px;background:#4c2938;text-align:center;">
+<p style="margin:0;font:9px Arial,sans-serif;letter-spacing:3px;color:#ecd8d7;">RIVERMINDSTYLE GIFT CARD</p>
+<p style="margin:14px 0 0;font:normal 40px/1.1 Georgia,'Times New Roman',serif;color:#ffffff;">${money(record.amount)}</p>
+<p style="margin:20px 0 0;font:20px/1.3 'Courier New',Courier,monospace;letter-spacing:3px;color:#ffffff;">${escapeHtml(record.code)}</p></div>`;
+  const note = record.message
+    ? `<div style="margin-top:22px;padding:22px;background:#f7f6f4;text-align:left;">${label(admin || kind === "gift-card-bought" ? "THE MESSAGE" : `A NOTE FROM ${from.toUpperCase()}`)}<p style="margin:12px 0 0;font:italic 17px/1.6 Georgia,'Times New Roman',serif;color:#34272d;white-space:pre-line;">${escapeHtml(record.message)}</p></div>`
+    : "";
+  let subject, eyebrow, title, lead, details, cta, link;
+  const lines = [];
+  if (kind === "gift-card") {
+    subject = record.forSelf ? "RIVERMINDSTYLE · Your gift card" : `RIVERMINDSTYLE · A gift from ${from}`;
+    eyebrow = "A GIFT FOR YOU";
+    title = record.forSelf ? "Your gift card is ready." : "Something chosen, just for you.";
+    lead = record.forSelf
+      ? `Your RIVERMINDSTYLE gift card of ${money(record.amount)} is ready to use.`
+      : `${from} has sent you a RIVERMINDSTYLE gift card of ${money(record.amount)}.`;
+    const how = "Enter the code under Gift card at checkout on rivermindstyle.com. Use it over one order or several until the balance runs out.";
+    details = card + note + paragraph(how);
+    lines.push(`Hello ${record.recipientName || "there"},`, lead);
+    if (record.message) lines.push(`${record.forSelf ? "Message" : `A note from ${from}`}: ${record.message}`);
+    lines.push(`Gift card: ${money(record.amount)}`, `Code: ${record.code}`, how);
+    cta = "DISCOVER THE COLLECTION";
+    link = `${base}/#/shop`;
+  } else {
+    subject = admin ? `RIVERMINDSTYLE · Gift card bought · ${money(record.amount)}` : "RIVERMINDSTYLE · Your gift card order";
+    eyebrow = admin ? "A GIFT CARD" : "YOUR RMS GIFT CARD";
+    title = admin ? "A gift card was bought." : record.deliverOn ? `Your gift is set for ${dayWritten(record.deliverOn)}.` : "Your gift is on its way.";
+    lead = admin
+      ? `${record.purchaserName} · ${record.purchaserEmail} bought a gift card${record.forSelf ? " for themself" : ""}.`
+      : record.deliverOn
+        ? `Your payment is confirmed. We’ll email the gift card to ${record.recipientName} on the morning of ${dayWritten(record.deliverOn)}.`
+        : `Your payment is confirmed. We’ve emailed the gift card to ${record.recipientName}.`;
+    const facts = [
+      ["FOR", `${record.recipientName} · ${record.recipientEmail}`],
+      ["SENDING", sending],
+      ["REFERENCE", record.id],
+    ];
+    details = card + note + `<div style="margin-top:22px;padding:22px;background:#f7f6f4;text-align:left;">${facts.map(([k, v], i) => `<div style="${i ? "margin-top:16px;" : ""}">${label(k)}${paragraph(v)}</div>`).join("")}</div>` +
+      (admin ? "" : paragraph("Keep this email: the code above is the gift card, in case it is ever needed."));
+    lines.push(admin ? lead : `Hello ${record.purchaserName || "there"},`, ...(admin ? [] : [lead]),
+      `Gift card: ${money(record.amount)}`, `Code: ${record.code}`, `For: ${record.recipientName} · ${record.recipientEmail}`, `Sending: ${sending}`);
+    if (record.message) lines.push(`Message: ${record.message}`);
+    lines.push(`Reference: ${record.id}`);
+    cta = admin ? "OPEN THE STUDIO" : "VISIT RIVERMINDSTYLE";
+    link = admin ? `${config.adminUrl.replace(/\/$/, "")}/#/promotions` : base;
+  }
+  const greeting = kind === "gift-card" ? `Hello ${record.recipientName || "there"},` : admin ? "" : `Hello ${record.purchaserName || "there"},`;
+  return {
+    subject,
+    text: ["RIVERMINDSTYLE", title, ...lines, `${cta}: ${link}`].join("\n\n"),
+    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(subject)}</title><style>@media only screen and (max-width:480px){.email-shell{padding:0!important}.hero,.hero-link{height:200px!important}.gutter{width:16px!important}.panel-padding{padding:0 18px 32px!important}.headline{font-size:28px!important}}</style></head><body style="margin:0;padding:0;background:#f0efed;"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${escapeHtml(lead)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0efed;"><tr><td align="center" class="email-shell" style="padding:28px 12px;">
+<!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#f7f6f4;">
+<tr><td class="hero" height="240" align="center" valign="middle" background="cid:invitation-hero" bgcolor="#ecd8d7" role="img" aria-label="RIVERMINDSTYLE" style="height:240px;background-color:#ecd8d7;background-image:url('cid:invitation-hero');background-position:center;background-size:cover;background-repeat:no-repeat;">
+<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:600px;height:240px;"><v:fill type="frame" src="cid:invitation-hero" color="#ecd8d7" aspect="atleast" /><v:textbox inset="0,0,0,0"><![endif]--><a href="${escapeHtml(base)}" aria-label="RIVERMINDSTYLE website" class="hero-link" style="display:block;height:240px;text-decoration:none;">&nbsp;</a><!--[if gte mso 9]></v:textbox></v:rect><![endif]--></td></tr>
+<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="gutter" width="28" bgcolor="#ecd8d7">&nbsp;</td><td height="32" bgcolor="#ffffff">&nbsp;</td><td class="gutter" width="28" bgcolor="#ecd8d7">&nbsp;</td></tr><tr><td class="gutter" width="28">&nbsp;</td><td class="panel-padding" bgcolor="#ffffff" style="padding:0 32px 40px;">
+<p style="margin:0;font:9px Arial,sans-serif;font-weight:bold;letter-spacing:3px;text-align:center;color:#555149;">${eyebrow}</p><h1 class="headline" style="margin:12px 0 0;font:normal 34px/1.15 Georgia,'Times New Roman',serif;letter-spacing:-1px;color:#24231f;text-align:center;">${escapeHtml(title)}</h1><div style="text-align:center;">${greeting ? paragraph(greeting) : ""}${paragraph(lead)}</div>
+${details}
+<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:28px auto 0;"><tr><td align="center" bgcolor="#4c2938"><a href="${escapeHtml(link)}" style="display:inline-block;padding:16px 32px;border:1px solid #4c2938;color:#fff;text-decoration:none;font:10px Arial;letter-spacing:2px;">${cta}</a></td></tr></table><p style="margin:22px 0 0;font:12px/1.7 Arial;color:#96928b;text-align:center;">${admin ? "A note from your RMS studio." : "Questions? Reply to this email. We’re here to help."}</p></td><td class="gutter" width="28">&nbsp;</td></tr></table></td></tr>
 <tr><td align="center" style="padding:32px 24px 0;font:16px/1.5 Georgia;color:#77746d;">Rooted in identity. Open to the world.</td></tr><tr><td align="center" style="padding:14px 24px 0;font:11px/1.6 Arial;color:#96928b;">Connect with us<br><a href="https://www.instagram.com/rivermindstyle_/" style="color:#77746d;text-decoration:none;">@rivermindstyle_</a></td></tr><tr><td align="center" style="padding:24px 40px 28px;"><div style="border-top:1px solid #dedbd5;padding-top:18px;font:10px/1.8 Arial;color:#96928b;">© ${new Date().getFullYear()} RIVERMINDSTYLE. All rights reserved.<br><a href="${escapeHtml(base)}" style="color:#77746d;text-decoration:none;">rivermindstyle.com</a></div></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`,
   };
 }

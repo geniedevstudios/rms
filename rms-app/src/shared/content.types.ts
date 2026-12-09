@@ -108,11 +108,21 @@ export type Sale = {
   pieces: string[];
   active: boolean;
 };
+/** Gift cards sold on /gift-cards. Amounts are whole cedis. */
+export type GiftCardSettings = {
+  enabled: boolean;
+  amounts: number[];
+  image: string;
+  imageAlt: string;
+};
 export type Promotions = {
   codes: PromoCode[];
   sales?: Sale[];
   banner: PromotionAdvert;
+  /** The first pop-up. */
   popup: PromotionAdvert;
+  /** Further pop-ups. The shop shows one pop-up per visit, taking turns between those switched on. */
+  morePopups?: (PromotionAdvert & { id: string })[];
 };
 export type FilmCopy = {
   eyebrow: string;
@@ -155,6 +165,7 @@ export type Content = {
   }[];
   /** Photographs and videos in the gallery just before the founder story on Our world. No type means an image. */
   aboutGallery?: { id: string; src: string; alt: string; type?: "image" | "video" }[];
+  giftCards?: GiftCardSettings;
   categoryCards: {
     id: string;
     title: string;

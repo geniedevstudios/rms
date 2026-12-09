@@ -8,6 +8,7 @@ import { quoteCheckout, personalCodePattern } from "../promotions.mjs";
 import { countryCode, countryName } from "../countries.mjs";
 import { consultationFee } from "../consultations.mjs";
 import { readJsonIfPresent } from "../studio-db.mjs";
+import { newGiftCode, normalizeGiftCode } from "../gift-cards.mjs";
 const HOUR = 3600000;
 const TOKEN = /^[a-f0-9]{64}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -58,6 +59,12 @@ export function notificationConfig(env = process.env) {
       "order-delivered":
         env.RESEND_ORDERS_FROM ||
         "RIVERMINDSTYLE <orders@rivermindstyle.com>",
+      "gift-card":
+        env.RESEND_ORDERS_FROM ||
+        "RIVERMINDSTYLE <orders@rivermindstyle.com>",
+      "gift-card-bought":
+        env.RESEND_ORDERS_FROM ||
+        "RIVERMINDSTYLE <orders@rivermindstyle.com>",
       failed:
         env.RESEND_PAYMENTS_FROM ||
         "RIVERMINDSTYLE <payments@rivermindstyle.com>",
@@ -95,6 +102,7 @@ export function createNotifications({
   fetchImpl = fetch,
   now = () => Date.now(),
   offers = null,
+  giftCards = null,
 }) {
   const file = resolve(directory, "notifications.json");
   const serial = serialTask();
@@ -122,7 +130,44 @@ export function createNotifications({
   async function price(published, body, email) {
     const code = String(body?.promoCode || "").trim().toUpperCase();
     const personal = personalCodePattern.test(code) && offers ? await offers.find(code) : null;
-    return quoteCheckout(published, body, now(), { personal, email });
+    return withGiftCard(quoteCheckout(published, body, now(), { personal, email }), body?.giftCard);
+  }
+  // A gift card pays what it can of the total after offers; the rest goes through Paystack.
+  async function withGiftCard(quote, value) {
+    if (!value) return quote;
+    const code = normalizeGiftCode(value);
+    const card = code && giftCards ? await giftCards.find(code) : null;
+    if (!card || card.status !== "active")
+      throw new HttpError(400, "We couldn’t find that gift card. Check the code and try again.");
+    if (!(card.balance > 0)) throw new HttpError(400, "This gift card has been used up.");
+    const giftAmount = Math.round(Math.min(card.balance, quote.total) * 100) / 100;
+    return { ...quote, giftCard: code, giftAmount, total: Math.round((quote.total - giftAmount) * 100) / 100 };
+  }
+  // Takes the gift card's share once payment is confirmed. Returns true when it could not.
+  async function takeGiftCard(order) {
+    if (!order.giftCard || !(order.giftAmount > 0)) return false;
+    try {
+      if (giftCards && (await giftCards.redeem(order.giftCard, order.id, order.giftAmount))) return false;
+      console.error(`RMS order ${order.id} is paid, but gift card ${order.giftCard} no longer covered ${order.giftAmount}.`);
+    } catch (error) {
+      console.error(`RMS order ${order.id} is paid, but gift card ${order.giftCard} could not be charged.`, error?.message || error);
+    }
+    return true;
+  }
+  const giftPaymentMatches = (payment, card) =>
+    payment.currency === "GHS" &&
+    Number(payment.amount) === Math.round(card.amount * 100) &&
+    String(payment.customer?.email || "").toLowerCase() === card.purchaserEmail;
+  // The card goes to the person it's for (on the chosen day, 08:00 Ghana time); the buyer and studio get a note now.
+  function enqueueGiftCard(data, card) {
+    const at = card.deliverOn ? Math.max(now(), Date.parse(`${card.deliverOn}T08:00:00Z`)) : now();
+    const base = {
+      id: card.reference, code: card.code, amount: card.amount, forSelf: card.forSelf, message: card.message,
+      deliverOn: card.deliverOn, purchaserName: card.purchaserName, purchaserEmail: card.purchaserEmail,
+      recipientName: card.recipientName, recipientEmail: card.recipientEmail,
+    };
+    enqueue(data, "gift-card", { ...base, email: card.recipientEmail, name: card.recipientName }, at);
+    enqueue(data, "gift-card-bought", { ...base, email: card.purchaserEmail, name: card.purchaserName });
   }
   // A paid order uses up its personal code. Payment already succeeded, so failures are only logged.
   async function redeemCode(order) {
@@ -149,8 +194,11 @@ export function createNotifications({
     await writeFile(temp, JSON.stringify(data), { mode: 0o600 });
     await rename(temp, file);
   }
-  function enqueue(data, kind, record) {
+  function enqueue(data, kind, record, at = now()) {
     for (const audience of ["customer", "admin"]) {
+      if (kind === "gift-card" && audience === "admin") continue;
+      // Someone buying for themselves only needs the card itself.
+      if (kind === "gift-card-bought" && audience === "customer" && record.forSelf) continue;
       if (
         kind === "abandoned" &&
         audience === "customer" &&
@@ -182,7 +230,7 @@ export function createNotifications({
         state: "pending",
         attempts: 0,
         created: now(),
-        next: now(),
+        next: at,
       });
     }
   }
@@ -333,10 +381,104 @@ export function createNotifications({
           402,
           "Payment has not been confirmed for this order.",
         );
+      if (await takeGiftCard(order)) order.giftCardShort = true;
       const saved = await serial(async () => persistOrder(await read(), order));
       await redeemCode(order);
       void service.tick({ deliverOnly: true }).catch(() => {});
       return saved;
+    },
+    /** An order the gift card covers in full: no Paystack payment, the card pays. */
+    async giftComplete(token, reference) {
+      touch();
+      const snapshot = await serial(async () =>
+        (await read()).checkouts.find((c) => c.token === token)?.references?.find((a) => a.reference === reference)?.order);
+      if (!snapshot) throw new HttpError(400, "Start checkout again so the studio can safely record this order.");
+      if (snapshot.total !== 0 || !(snapshot.giftAmount > 0)) throw new HttpError(400, "This order still needs payment.");
+      if (now() - snapshot.updated > 30 * 60000) throw new HttpError(400, "Your checkout has changed. Review your bag and try again.");
+      const order = { ...snapshot, id: reference, date: new Date(now()).toISOString(), paid: true, status: "confirmed" };
+      if (!giftCards || !(await giftCards.redeem(order.giftCard, order.id, order.giftAmount)))
+        throw new HttpError(400, "Your gift card balance has changed. Check it and try again.");
+      const saved = await serial(async () => persistOrder(await read(), order));
+      await redeemCode(order);
+      void service.tick({ deliverOnly: true }).catch(() => {});
+      return saved;
+    },
+    async giftCardBalance(value) {
+      const code = normalizeGiftCode(value);
+      const card = code && giftCards ? await giftCards.find(code) : null;
+      if (!card || card.status !== "active")
+        throw new HttpError(404, "We couldn’t find that gift card. Check the code and try again.");
+      return { code, balance: card.balance, amount: card.amount };
+    },
+    /** Saves an unpaid gift card and opens its Paystack payment. */
+    async buyGiftCard(body) {
+      touch();
+      if (!config.paystackSecret) throw new HttpError(503, "Payment is not configured.");
+      if (!giftCards) throw new HttpError(503, "Gift cards are not available just now.");
+      const { published } = await livePublished();
+      const settings = published.giftCards;
+      if (!settings?.enabled) throw new HttpError(400, "Gift cards are not available just now.");
+      const amount = Number(body?.amount);
+      if (!settings.amounts.includes(amount)) throw new HttpError(400, "Choose one of the gift card amounts.");
+      const forSelf = body?.forSelf === true;
+      const clean = (value) => String(value || "").trim().toLowerCase();
+      const purchaserEmail = clean(body?.purchaserEmail);
+      const recipientEmail = forSelf ? purchaserEmail : clean(body?.recipientEmail);
+      for (const email of [purchaserEmail, recipientEmail])
+        if (!emailPattern.test(email) || email.length > 254) throw new HttpError(400, "Enter a valid email.");
+      const purchaserName = String(body?.purchaserName || "").trim().slice(0, 80);
+      const recipientName = forSelf ? purchaserName : String(body?.recipientName || "").trim().slice(0, 80);
+      if (!purchaserName || !recipientName) throw new HttpError(400, "Add both names.");
+      const message = String(body?.message || "").trim();
+      if (message.length > 400) throw new HttpError(400, "Keep the message to 400 characters.");
+      const deliverOn = forSelf ? "" : String(body?.deliverOn || "");
+      if (deliverOn) {
+        const today = new Date(now()).toISOString().slice(0, 10);
+        const latest = new Date(now() + 366 * 24 * HOUR).toISOString().slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(deliverOn) || !Number.isFinite(Date.parse(deliverOn)) || deliverOn <= today || deliverOn > latest)
+          throw new HttpError(400, "Choose a sending day from tomorrow to a year from now.");
+      }
+      const reference = `GIFT-${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
+      const card = await giftCards.create({
+        code: newGiftCode(), reference, status: "pending", amount, balance: amount,
+        purchaserName, purchaserEmail, recipientName, recipientEmail, forSelf, message, deliverOn,
+        createdAt: new Date(now()).toISOString(), checkAfter: new Date(now() + 10 * 60000).toISOString(),
+      });
+      const response = await fetchImpl("https://api.paystack.co/transaction/initialize", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${config.paystackSecret}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ email: purchaserEmail, amount: String(Math.round(card.amount * 100)), currency: "GHS", reference,
+          metadata: { custom_fields: [
+            { display_name: "Gift card for", variable_name: "gift_for", value: forSelf ? "Themself" : recipientName },
+          ] } }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.status || !result.data?.access_code)
+        throw new HttpError(502, "Payment could not be started. Please try again.");
+      return { accessCode: result.data.access_code, reference };
+    },
+    /** Checks a gift card payment with Paystack and issues the card. Safe to call again. */
+    async confirmGiftCard(reference) {
+      if (!/^GIFT-[A-Z0-9]{12}$/.test(String(reference || ""))) throw new HttpError(400, "Invalid payment reference.");
+      touch();
+      let card = giftCards ? await giftCards.byReference(reference) : null;
+      if (!card) throw new HttpError(404, "We couldn’t find this gift card purchase.");
+      if (card.status !== "active") {
+        const payment = await verify(reference);
+        if (payment.status !== "success" || !giftPaymentMatches(payment, card))
+          throw new HttpError(402, "Payment has not been confirmed for this gift card.");
+        card = (await giftCards.activate(reference, new Date(now()).toISOString())).card;
+      }
+      // Queueing is keyed by reference, so a repeat call never sends twice.
+      if (now() - (Date.parse(card.paidAt || "") || 0) < HOUR)
+        await serial(async () => { const data = await read(); enqueueGiftCard(data, card); await write(data); });
+      void service.tick({ deliverOnly: true }).catch(() => {});
+      return { code: card.code, amount: card.amount, forSelf: card.forSelf, recipientName: card.recipientName,
+        recipientEmail: card.recipientEmail, deliverOn: card.deliverOn };
+    },
+    giftCards() {
+      return giftCards ? giftCards.list() : [];
     },
     async startConsultation(booking) {
       if (!config.paystackSecret) throw new HttpError(503, "Payment is not configured.");
@@ -482,7 +624,7 @@ export function createNotifications({
           )
           .forEach((j) => (j.next = now() + 24 * HOUR));
         await write(data);
-        return { saved: true, subtotal: quote.subtotal, discount: quote.discount, total, promoCode: quote.promoCode };
+        return { saved: true, subtotal: quote.subtotal, discount: quote.discount, total, promoCode: quote.promoCode, giftCard: quote.giftCard, giftAmount: quote.giftAmount };
       });
     },
     recover(token) {
@@ -623,6 +765,20 @@ export function createNotifications({
             ) {
               enqueue(data, "abandoned", c);
               c.reminded = true;
+            }
+          }
+          // Gift card payments whose tab closed before the shop could confirm them.
+          if (!deliverOnly && giftCards && config.paystackSecret) {
+            for (const card of await giftCards.unsettled(now()).catch(() => [])) {
+              try {
+                const payment = await verify(card.reference);
+                if (payment.status === "success" && giftPaymentMatches(payment, card)) {
+                  const { card: active, activated } = await giftCards.activate(card.reference, new Date(now()).toISOString());
+                  if (activated) enqueueGiftCard(data, active);
+                  continue;
+                }
+              } catch { /* Not started or not found yet: ask again later. */ }
+              await giftCards.recheck(card.reference, new Date(now() + 2 * HOUR).toISOString()).catch(() => {});
             }
           }
           if (JSON.stringify(data) !== before) await write(data);

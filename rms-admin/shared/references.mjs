@@ -37,5 +37,7 @@ export function references(content) {
   });
   add(content.promotions?.banner?.image, "Announcement banner");
   add(content.promotions?.popup?.image, "Promotional popup");
+  add(content.giftCards?.image, "Gift cards photograph");
+  (content.promotions?.morePopups ?? []).forEach((ad, index) => add(ad?.image, `Promotional popup ${index + 2}`));
   return refs;
 }

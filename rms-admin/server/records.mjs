@@ -1,4 +1,5 @@
 import { HttpError } from "./content-store.mjs";
+import { createRemoteGiftCards } from "./gift-cards.mjs";
 import {
   approveConsultation,
   fromStored,
@@ -290,6 +291,7 @@ export function createRecords(client) {
         return row?.redeemed_order === orderId;
       },
     },
+    giftCards: createRemoteGiftCards(client, unavailable),
     mail: {
       /** Job counts by state, without downloading message payloads. */
       async counts() {

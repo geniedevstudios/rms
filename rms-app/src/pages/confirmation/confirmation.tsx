@@ -38,6 +38,7 @@ export function Confirmation({
           <span>{order.id}</span>
           <strong>{money(order.total)}</strong>
           {!!order.discount && <p>{order.promoCode} · You saved {money(order.discount)}.</p>}
+          {!!order.giftAmount && <p>Gift card · {money(order.giftAmount)} used.</p>}
           {order.items.map((item) => {
             const p = findPiece(item.productId)!;
             const colourway = resolveColourway(p, item.colourwayId);

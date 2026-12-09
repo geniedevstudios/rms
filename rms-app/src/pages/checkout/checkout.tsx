@@ -10,6 +10,7 @@ import {
 } from "../../features/checkout-followup/checkout-followup";
 import "./checkout.styles.css";
 import { PromoCodeField, usePromoCode } from "../../features/promotions/promo-code";
+import { GiftCardField, useGiftCard } from "../../features/gift-cards/gift-card-field";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "../../features/cart/cart.context";
 import { useOrders } from "../../features/orders/orders.context";
@@ -56,7 +57,8 @@ export function Checkout() {
   const [country, setCountry] = useState("GH");
   const abroad = country !== "GH";
   // Our team arranges delivery after the order, so the shopper pays for the pieces alone.
-  const due = promo.total;
+  const gift = useGiftCard(promo.total);
+  const due = gift.due;
   const formRef = useRef<HTMLFormElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   // Signed-in customers get their email and name filled in. Anything already typed stays.
@@ -131,10 +133,12 @@ export function Checkout() {
       </section>
     );
   // Paystack has taken the payment; only our confirmation is outstanding.
-  const confirmPayment = async (paid: { reference: string; items: typeof bag }) => {
-    const confirmed = await verifyPaystack(paid.reference);
+  type Confirmed = Awaited<ReturnType<typeof verifyPaystack>> & { giftCard?: string; giftAmount?: number };
+  const confirmPayment = async (paid: { reference: string; items: typeof bag }, settled?: Confirmed) => {
+    const confirmed: Confirmed = settled ?? await verifyPaystack(paid.reference);
     const order = placeOrder(paid.items, confirmed.reference, confirmed.email, {
       total: confirmed.total, subtotal: confirmed.subtotal, discount: confirmed.discount, promoCode: confirmed.promoCode,
+      giftCard: confirmed.giftCard, giftAmount: confirmed.giftAmount,
     });
     if (!order) throw new Error("The order could not be saved.");
     finishCheckoutFollowup();
@@ -155,7 +159,7 @@ export function Checkout() {
     }
   };
   const complete = async (form: HTMLFormElement) => {
-    if (paying || promo.busy) return;
+    if (paying || promo.busy || gift.busy) return;
     const data = new FormData(form);
     const email = String(data.get("email") || "");
     const name =
@@ -168,9 +172,15 @@ export function Checkout() {
     setPaying(true);
     setError("");
     try {
-      const saved = await saveCheckout(form, items, reference, promo.quote?.promoCode);
+      const saved = await saveCheckout(form, items, reference, promo.quote?.promoCode, gift.card?.code);
       if (saved.total !== due)
-        throw new Error("The price has changed. Refresh your bag or reapply your promo code before paying.");
+        throw new Error("The price has changed. Refresh your bag or reapply your promo code or gift card before paying.");
+      // The gift card covers everything: the studio takes it from the card, no Paystack payment.
+      if (saved.total === 0 && saved.giftAmount > 0) {
+        const settled: Confirmed = await followupRequest("/gift-complete", { token: checkoutToken(), reference });
+        await confirmPayment({ reference, items }, settled);
+        return;
+      }
       paymentStarted = true;
       const paidReference = await startPaystack({
         email,
@@ -340,13 +350,15 @@ export function Checkout() {
               <Check size={18} />
               <div>
                 <strong>Delivery · Arranged after your order</strong>
-                <p>Our team will contact you to schedule delivery. Pay the order total with Paystack.</p>
+                <p>Our team will contact you to schedule delivery. {due === 0 && gift.card ? "Your gift card covers the order total." : "Pay the order total with Paystack."}</p>
               </div>
             </div>
           {error && <p className="form-error">{error}</p>}
           <CurrencyNote charge={money(due)} />
-          <button type="submit" className="button dark full" disabled={paying || promo.busy}>
-            {paying ? "Waiting for Paystack" : `Pay ${shown(due)}`}{" "}
+          <button type="submit" className="button dark full" disabled={paying || promo.busy || gift.busy}>
+            {due === 0 && gift.card
+              ? paying ? "Placing your order" : "Place order · paid by gift card"
+              : paying ? "Waiting for Paystack" : `Pay ${shown(due)}`}{" "}
             <ArrowRight size={17} />
           </button>
         </form>
@@ -368,12 +380,14 @@ export function Checkout() {
             );
           })}
           <PromoCodeField promo={promo} disabled={paying} />
+          <GiftCardField gift={gift} disabled={paying} />
           <div className="checkout-totals">
             <div>
               <span>Subtotal</span>
               <span>{shown(promo.quote?.subtotal ?? subtotal)}</span>
             </div>
             {promo.quote && <div><span>Discount · {promo.quote.promoCode}</span><span>−{shown(promo.quote.discount)}</span></div>}
+            {gift.card && <div><span>Gift card</span><span>−{shown(gift.used)}</span></div>}
             <div>
               <span>Delivery</span>
               <span>
