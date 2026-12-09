@@ -259,12 +259,18 @@ export function Header() {
           >
             <div className="nav-panel-links">
               <span className="eyebrow">Just in</span>
-              <Link to="/shop?edit=new">All new arrivals</Link>
-              {arrivals.map((product) => (
-                <Link key={product.id} to={productPath(product.id)}>
-                  {product.name}
-                </Link>
-              ))}
+              {/* A long drop spreads into side-by-side columns of six instead of one tall list. */}
+              <div
+                className="nav-panel-columns"
+                style={{ columnCount: Math.min(4, Math.ceil((arrivals.length + 1) / 6)) }}
+              >
+                <Link to="/shop?edit=new">All new arrivals</Link>
+                {arrivals.map((product) => (
+                  <Link key={product.id} to={productPath(product.id)}>
+                    {product.name}
+                  </Link>
+                ))}
+              </div>
             </div>
             <div className="nav-panel-photos">
               {newArrivalPhotos().map((photo) => (

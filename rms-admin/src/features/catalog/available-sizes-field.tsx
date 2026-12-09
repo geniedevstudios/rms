@@ -16,7 +16,9 @@ function draftFrom(sizes: string[], stock: SizeStock[] | undefined): Draft {
   return Object.fromEntries(
     sizes.map((size) => {
       const entry = stock?.find((item) => item.size === size);
-      return [size, { made: entry ? String(entry.made) : "", left: entry ? String(entry.left) : "" }];
+      // A pre-order size shows as empty boxes, just as it was entered.
+      const counted = entry && !entry.preorder;
+      return [size, { made: counted ? String(entry.made) : "", left: counted ? String(entry.left) : "" }];
     }),
   );
 }
@@ -45,6 +47,8 @@ export function AvailableSizesField({
     }
     const nextStock = ordered.flatMap((size) => {
       const row = nextDraft[size] ?? { made: "", left: "" };
+      // Both boxes empty: this size is taken as a pre-order.
+      if (row.made.trim() === "" && row.left.trim() === "") return [{ size, made: 0, left: 0, preorder: true as const }];
       const made = parseQty(row.made);
       const left = parseQty(row.left);
       return made == null || left == null ? [] : [{ size, made, left }];
@@ -81,7 +85,7 @@ export function AvailableSizesField({
       <legend>Available sizes</legend>
       <p>
         {trackStock
-          ? "Choose each size you offer, then enter how many you made and how many are left. A paid order reduces what is left."
+          ? "Choose each size you offer, then enter how many you made and how many are left. A paid order reduces what is left. Leave both empty to take that size as a pre-order."
           : "Choose the sizes customers can order. Leave all unchecked to mark this piece as sold out."}
       </p>
       {trackStock && (
@@ -165,6 +169,9 @@ export function AvailableSizesField({
                       }
                     />
                   </label>
+                  {row.made.trim() === "" && row.left.trim() === "" && (
+                    <small className="size-preorder">Pre-order</small>
+                  )}
                 </div>
               )}
             </div>

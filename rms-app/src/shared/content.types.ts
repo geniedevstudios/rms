@@ -7,7 +7,8 @@ export type Media = {
   size: number;
   createdAt: string;
 };
-export type SizeStock = { size: string; made: number; left: number };
+/** `preorder`: ticked with no quantity entered, so this size is always a pre-order (made and left are 0). */
+export type SizeStock = { size: string; made: number; left: number; preorder?: true };
 export type Colourway = {
   id: string;
   color: string;

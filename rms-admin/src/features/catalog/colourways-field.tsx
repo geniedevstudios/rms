@@ -98,7 +98,9 @@ export function commitColourways(
         ? undefined
         : sizes.map((size) => {
             const entry = way.stock!.find((item) => item.size === size)!;
-            return { size, made: entry.made, left: entry.left };
+            return entry.preorder
+              ? { size, made: 0, left: 0, preorder: true as const }
+              : { size, made: entry.made, left: entry.left };
           });
     colourways.push({
       id,

@@ -23,11 +23,14 @@ export function preorderDays(piece) {
 
 /** Whether this size of this colour is ordered as a pre-order right now. `way` holds the sizes and stock. */
 export function isPreorder(piece, way, size) {
+  if (!piece || piece.leadDays || !way || !productSizes.includes(size) || !availableSizes(way).includes(size)) return false;
+  const entry = Array.isArray(way.stock) ? way.stock.find((item) => item?.size === size) : undefined;
+  // Ticked in the studio with no quantity: this size is always a pre-order.
+  if (entry?.preorder === true) return true;
   const mode = preorderMode(piece);
-  if (!mode || !way || !productSizes.includes(size) || !availableSizes(way).includes(size)) return false;
+  if (!mode) return false;
   if (mode === "now") return true;
   if (!Array.isArray(way.stock)) return false;
-  const entry = way.stock.find((item) => item?.size === size);
   return !entry || !Number.isInteger(entry.left) || entry.left <= 0;
 }
 

@@ -21,3 +21,11 @@
   .available-sizes-options,
   .available-sizes-options.tracks-stock { grid-template-columns:1fr; }
 }
+/* Ticked with no quantity: this size is sold as a pre-order. */
+.size-preorder {
+  grid-column: 1 / -1;
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #8e665d;
+}

@@ -19,6 +19,7 @@ export function attentionSizes(product) {
         .filter(
           (entry) =>
             entry &&
+            entry.preorder !== true &&
             productSizes.includes(entry.size) &&
             Number.isInteger(entry.made) &&
             Number.isInteger(entry.left) &&
@@ -94,6 +95,8 @@ export function stockError(product) {
     )
       return "Enter quantities only for sizes this piece offers.";
     seen.add(entry.size);
+    if (entry.preorder !== undefined && (entry.preorder !== true || entry.made !== 0 || entry.left !== 0))
+      return "A pre-order size cannot also have a quantity.";
     if (!Number.isInteger(entry.made) || entry.made < 0 || entry.made > 9999)
       return "Enter how many you made as a whole number.";
     if (!Number.isInteger(entry.left) || entry.left < 0 || entry.left > entry.made)
@@ -109,6 +112,8 @@ export function orderedStock(product) {
     .filter((size) => product.availableSizes.includes(size))
     .map((size) => {
       const entry = product.stock.find((row) => row.size === size);
-      return { size, made: entry.made, left: entry.left };
+      return entry.preorder === true
+        ? { size, made: 0, left: 0, preorder: true }
+        : { size, made: entry.made, left: entry.left };
     });
 }

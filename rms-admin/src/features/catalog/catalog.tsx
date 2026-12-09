@@ -49,6 +49,9 @@ export function Catalog({
   const [error, setError] = useState("");
   const list = custom ? content.customDesigns : content.products;
   const moving = pieceCustom !== custom;
+  // Sizes left without a quantity are pre-orders too, so they need a delivery time.
+  const preorderSizes =
+    !!editing && !pieceCustom && colourwaysFrom(editing).some((way) => way.stock?.some((entry) => entry.preorder));
   function open(product?: Product) {
     setOriginal(product?.id || null);
     setPieceCustom(custom);
@@ -113,6 +116,10 @@ export function Catalog({
       setError("Making time must be a whole number of days from 1 to 365.");
       return;
     }
+    if (!pieceCustom && preorderSizes && !editing.preorder && editing.preorderDays !== undefined && !(Number.isInteger(editing.preorderDays) && editing.preorderDays >= 1 && editing.preorderDays <= 365)) {
+      setError("Pre-order delivery time must be a whole number of days from 1 to 365.");
+      return;
+    }
     if (!pieceCustom && editing.preorder && !(Number.isInteger(editing.preorderDays) && editing.preorderDays! >= 1 && editing.preorderDays! <= 365)) {
       setError("Pre-order shipping time must be a whole number of days from 1 to 365.");
       return;
@@ -164,10 +171,8 @@ export function Catalog({
         availableSizes: lead.availableSizes,
         stock: lead.stock,
       };
-      if (pieceCustom || !saved.preorder) {
-        delete saved.preorder;
-        delete saved.preorderDays;
-      }
+      if (pieceCustom || !saved.preorder) delete saved.preorder;
+      if (pieceCustom || (!saved.preorder && !preorderSizes) || !saved.preorderDays) delete saved.preorderDays;
       if (pieceCustom) {
         delete saved.newArrival;
         delete saved.bestSeller;
@@ -490,7 +495,9 @@ export function Catalog({
                         ? "Every size you offer takes orders now, even with none made yet. Turn this off when the stock arrives."
                         : editing.preorder === "sold-out"
                           ? "Sells from stock first. The moment a size runs out it switches to pre-order by itself, so nobody has to switch it in time."
-                          : "Sizes that run out show as sold out."
+                          : preorderSizes
+                            ? "Sizes left without a quantity are pre-orders. Sizes that run out show as sold out."
+                            : "Sizes that run out show as sold out. Leave a size's quantity empty to take it as a pre-order."
                     }
                   >
                     <SelectMenu
@@ -510,15 +517,16 @@ export function Catalog({
                       ]}
                     />
                   </Field>
-                  {editing.preorder && (
-                    <Field label="Pre-orders delivered in · days">
+                  {(editing.preorder || preorderSizes) && (
+                    <Field label="Pre-orders delivered in · days" hint={editing.preorderDays ? undefined : "Empty means about 21 days."}>
                       <input
                         type="number"
                         min="1"
                         max="365"
                         inputMode="numeric"
+                        placeholder="21"
                         value={editing.preorderDays ?? ""}
-                        onChange={(e) => patch({ preorderDays: Number(e.target.value) })}
+                        onChange={(e) => patch({ preorderDays: e.target.value === "" ? undefined : Number(e.target.value) })}
                       />
                     </Field>
                   )}
