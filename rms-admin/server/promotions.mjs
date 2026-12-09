@@ -44,6 +44,7 @@ export function validatePromotions(promotions, media) {
   const adverts = [["banner", promotions.banner], ["popup", promotions.popup], ...(promotions.morePopups ?? []).map((ad) => ["popup", ad])];
   for (const [key, ad] of adverts) {
     check(ad && typeof ad.enabled === "boolean" && text(ad.title, 120) && text(ad.message, 1000) && text(ad.buttonLabel, 60) && text(ad.imageAlt) && text(ad.image, 2000), "Complete the advertisement fields.");
+    check(ad.topLine === undefined || text(ad.topLine, 80), "Keep the pop-up's top line to 80 characters.");
     check(typeof ad.buttonHref === "string" && /^\/(?!\/)[a-zA-Z0-9/?=&%._#-]*$/.test(ad.buttonHref), "Use a storefront path for advertisement links, such as /shop.");
     check(!ad.enabled || (ad.message.trim() && (key !== "popup" || ad.title.trim())), "Add a message (and a popup title) before enabling the advertisement.");
     check(!ad.image || media.some(m => m.url === ad.image && m.type === "image"), "Choose an advertisement image from the media library.");

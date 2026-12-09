@@ -162,7 +162,7 @@ export function createNotifications({
   function enqueueGiftCard(data, card) {
     const at = card.deliverOn ? Math.max(now(), Date.parse(`${card.deliverOn}T08:00:00Z`)) : now();
     const base = {
-      id: card.reference, code: card.code, amount: card.amount, forSelf: card.forSelf, message: card.message,
+      id: card.reference, code: card.code, amount: card.amount, forSelf: card.forSelf, message: card.message, design: card.design,
       deliverOn: card.deliverOn, purchaserName: card.purchaserName, purchaserEmail: card.purchaserEmail,
       recipientName: card.recipientName, recipientEmail: card.recipientEmail,
     };
@@ -438,10 +438,11 @@ export function createNotifications({
         if (!/^\d{4}-\d{2}-\d{2}$/.test(deliverOn) || !Number.isFinite(Date.parse(deliverOn)) || deliverOn <= today || deliverOn > latest)
           throw new HttpError(400, "Choose a sending day from tomorrow to a year from now.");
       }
+      const design = body?.design === "pearl" ? "pearl" : "burgundy";
       const reference = `GIFT-${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
       const card = await giftCards.create({
         code: newGiftCode(), reference, status: "pending", amount, balance: amount,
-        purchaserName, purchaserEmail, recipientName, recipientEmail, forSelf, message, deliverOn,
+        purchaserName, purchaserEmail, recipientName, recipientEmail, forSelf, message, deliverOn, design,
         createdAt: new Date(now()).toISOString(), checkAfter: new Date(now() + 10 * 60000).toISOString(),
       });
       const response = await fetchImpl("https://api.paystack.co/transaction/initialize", {
@@ -474,8 +475,10 @@ export function createNotifications({
       if (now() - (Date.parse(card.paidAt || "") || 0) < HOUR)
         await serial(async () => { const data = await read(); enqueueGiftCard(data, card); await write(data); });
       void service.tick({ deliverOnly: true }).catch(() => {});
-      return { code: card.code, amount: card.amount, forSelf: card.forSelf, recipientName: card.recipientName,
-        recipientEmail: card.recipientEmail, deliverOn: card.deliverOn };
+      // A gift for someone else stays a surprise: only they get the code.
+      return { code: card.forSelf ? card.code : "", amount: card.amount, forSelf: card.forSelf, recipientName: card.recipientName,
+        recipientEmail: card.recipientEmail, deliverOn: card.deliverOn, purchaserName: card.purchaserName,
+        message: card.message, design: card.design || "burgundy" };
     },
     giftCards() {
       return giftCards ? giftCards.list() : [];

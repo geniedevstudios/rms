@@ -63,3 +63,4 @@
 .gift-card-table td { padding:12px 12px 12px 0; border-bottom:1px solid var(--line); vertical-align:top; }
 .gift-card-table code { font-size:12px; letter-spacing:.5px; white-space:nowrap; }
 .table-scroll { overflow-x:auto; }
+.promotion-preview-topline { display:block; margin:-8px 0 16px; padding-bottom:12px; border-bottom:1px solid #e8dfdd; font:16px 'Playfair Display',serif; text-align:left; }

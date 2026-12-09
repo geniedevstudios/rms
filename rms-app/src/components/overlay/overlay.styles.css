@@ -168,3 +168,20 @@
     max-height: 95svh;
   }
 }
+
+/* A pop-up without a top line: only the close button, floating over the corner. */
+.overlay-popup .drawer {
+  position: relative;
+}
+.overlay-popup .drawer-heading.is-quiet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+}
+.drawer-heading.is-quiet .icon-button {
+  border-radius: 50%;
+  background: rgba(250, 248, 244, 0.92);
+}

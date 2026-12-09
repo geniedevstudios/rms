@@ -56,7 +56,8 @@ export function PromotionPopup() {
     return () => window.clearTimeout(timer);
   }, [popup?.enabled, dismissed, excluded, dialog]);
   if (!popup?.enabled || dismissed || excluded || dialog || !ready) return null;
-  return <Overlay title="An invitation from RMS" popup onClose={() => setDismissed(true)}>
+  const topLine = popup.topLine ?? "An invitation from RMS";
+  return <Overlay title={topLine.trim() || popup.title} quietTitle={!topLine.trim()} popup onClose={() => setDismissed(true)}>
     <div className="store-promotion">
       {popup.image && <img src={popup.image} alt={popup.imageAlt} />}
       <div className="store-promotion-copy"><span className="eyebrow">RIVERMINDSTYLE</span>

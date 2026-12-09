@@ -12,6 +12,7 @@ export function Overlay({
   menu = false,
   sheet = false,
   covered = false,
+  quietTitle = false,
 }: {
   title: string;
   children: ReactNode;
@@ -22,6 +23,8 @@ export function Overlay({
   menu?: boolean;
   sheet?: boolean;
   covered?: boolean;
+  /** Keeps the title for screen readers only, leaving just the close button on screen. */
+  quietTitle?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -135,8 +138,8 @@ export function Overlay({
           }
         }}
       >
-        <div className={`drawer-heading${brand ? " is-brand" : ""}`}>
-          <h2 id={titleId}>{title}</h2>
+        <div className={`drawer-heading${brand ? " is-brand" : ""}${quietTitle ? " is-quiet" : ""}`}>
+          <h2 id={titleId} className={quietTitle ? "sr-only" : undefined}>{title}</h2>
           <button
             className="icon-button"
             onClick={() => requestClose()}

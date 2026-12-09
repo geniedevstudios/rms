@@ -297,10 +297,9 @@ function giftCardMessage(kind, record, audience, config) {
   const base = config.storefrontUrl.replace(/\/$/, "");
   const from = record.purchaserName || "Someone";
   const sending = record.deliverOn ? `On ${dayWritten(record.deliverOn)}` : "Right after payment";
-  const card = `<div style="margin-top:26px;padding:30px 22px;background:#4c2938;text-align:center;">
-<p style="margin:0;font:9px Arial,sans-serif;letter-spacing:3px;color:#ecd8d7;">RIVERMINDSTYLE GIFT CARD</p>
-<p style="margin:14px 0 0;font:normal 40px/1.1 Georgia,'Times New Roman',serif;color:#ffffff;">${money(record.amount)}</p>
-<p style="margin:20px 0 0;font:20px/1.3 'Courier New',Courier,monospace;letter-spacing:3px;color:#ffffff;">${escapeHtml(record.code)}</p></div>`;
+  // The buyer of a gift for someone else never sees the code: it stays the recipient's surprise.
+  const showCode = admin || kind === "gift-card" || record.forSelf;
+  const card = giftCardHtml(record) + (showCode ? giftCodeHtml(record.code) : "");
   const note = record.message
     ? `<div style="margin-top:22px;padding:22px;background:#f7f6f4;text-align:left;">${label(admin || kind === "gift-card-bought" ? "THE MESSAGE" : `A NOTE FROM ${from.toUpperCase()}`)}<p style="margin:12px 0 0;font:italic 17px/1.6 Georgia,'Times New Roman',serif;color:#34272d;white-space:pre-line;">${escapeHtml(record.message)}</p></div>`
     : "";
@@ -335,9 +334,9 @@ function giftCardMessage(kind, record, audience, config) {
       ["REFERENCE", record.id],
     ];
     details = card + note + `<div style="margin-top:22px;padding:22px;background:#f7f6f4;text-align:left;">${facts.map(([k, v], i) => `<div style="${i ? "margin-top:16px;" : ""}">${label(k)}${paragraph(v)}</div>`).join("")}</div>` +
-      (admin ? "" : paragraph("Keep this email: the code above is the gift card, in case it is ever needed."));
+      (admin ? "" : paragraph(`The code goes only to ${record.recipientName}, so the gift stays a surprise.`));
     lines.push(admin ? lead : `Hello ${record.purchaserName || "there"},`, ...(admin ? [] : [lead]),
-      `Gift card: ${money(record.amount)}`, `Code: ${record.code}`, `For: ${record.recipientName} · ${record.recipientEmail}`, `Sending: ${sending}`);
+      `Gift card: ${money(record.amount)}`, ...(showCode ? [`Code: ${record.code}`] : []), `For: ${record.recipientName} · ${record.recipientEmail}`, `Sending: ${sending}`);
     if (record.message) lines.push(`Message: ${record.message}`);
     lines.push(`Reference: ${record.id}`);
     cta = admin ? "OPEN THE STUDIO" : "VISIT RIVERMINDSTYLE";
@@ -358,4 +357,35 @@ ${details}
 <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:28px auto 0;"><tr><td align="center" bgcolor="#4c2938"><a href="${escapeHtml(link)}" style="display:inline-block;padding:16px 32px;border:1px solid #4c2938;color:#fff;text-decoration:none;font:10px Arial;letter-spacing:2px;">${cta}</a></td></tr></table><p style="margin:22px 0 0;font:12px/1.7 Arial;color:#96928b;text-align:center;">${admin ? "A note from your RMS studio." : "Questions? Reply to this email. We’re here to help."}</p></td><td class="gutter" width="28">&nbsp;</td></tr></table></td></tr>
 <tr><td align="center" style="padding:32px 24px 0;font:16px/1.5 Georgia;color:#77746d;">Rooted in identity. Open to the world.</td></tr><tr><td align="center" style="padding:14px 24px 0;font:11px/1.6 Arial;color:#96928b;">Connect with us<br><a href="https://www.instagram.com/rivermindstyle_/" style="color:#77746d;text-decoration:none;">@rivermindstyle_</a></td></tr><tr><td align="center" style="padding:24px 40px 28px;"><div style="border-top:1px solid #dedbd5;padding-top:18px;font:10px/1.8 Arial;color:#96928b;">© ${new Date().getFullYear()} RIVERMINDSTYLE. All rights reserved.<br><a href="${escapeHtml(base)}" style="color:#77746d;text-decoration:none;">rivermindstyle.com</a></div></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`,
   };
+}
+
+const giftFinishes = {
+  burgundy: {
+    bg: "#3a1f2b",
+    gradient: "linear-gradient(125deg,#5d3445 0%,#3a1f2b 38%,#1f1017 78%,#4a2836 100%)",
+    ink: "#e8d6a8", soft: "#c7a3ad", rule: "rgba(232,214,168,0.35)",
+  },
+  pearl: {
+    bg: "#e6dfd2",
+    gradient: "linear-gradient(125deg,#f6f2ea 0%,#ddd4c4 45%,#f0eadf 73%,#cbc2b1 100%)",
+    ink: "#4c2938", soft: "#8a7377", rule: "rgba(76,41,56,0.25)",
+  },
+};
+/** The gift card as it appears in email: the same card the buyer designed on the shop. */
+function giftCardHtml(record) {
+  const f = giftFinishes[record.design] || giftFinishes.burgundy;
+  const small = (text) => `<p style="margin:0;font:8px/1 Arial,sans-serif;letter-spacing:2.5px;color:${f.soft};">${escapeHtml(text)}</p>`;
+  const name = (text) => `<p style="margin:7px 0 0;font:12px/1.2 Arial,sans-serif;letter-spacing:2px;color:${f.ink};text-transform:uppercase;">${escapeHtml(text)}</p>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:28px;"><tr><td bgcolor="${f.bg}" style="background:${f.bg};background-image:${f.gradient};border-radius:18px;padding:28px 30px;box-shadow:0 18px 40px -22px rgba(31,16,23,.6);">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td valign="top"><p style="margin:0;font:normal 42px/0.9 Georgia,'Times New Roman',serif;letter-spacing:-2px;color:${f.ink};">RMS</p><p style="margin:10px 0 0;font:7px/1 Arial,sans-serif;letter-spacing:2.6px;color:${f.soft};">RIVERMINDSTYLE</p></td>
+<td valign="top" align="right">${small("GIFT CARD")}</td></tr></table>
+<p style="margin:34px 0 0;font:normal 38px/1 Georgia,'Times New Roman',serif;color:${f.ink};">${money(record.amount)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:26px;border-top:1px solid ${f.rule};"><tr>
+<td valign="top" style="padding-top:14px;">${small(record.forSelf ? "RESERVED FOR" : "FOR")}${name(record.recipientName)}</td>
+${record.forSelf ? "" : `<td valign="top" align="right" style="padding-top:14px;">${small("FROM")}${name(record.purchaserName)}</td>`}
+</tr></table></td></tr></table>`;
+}
+function giftCodeHtml(code) {
+  return `<div style="margin-top:14px;padding:16px;border:1px dashed #c9b9bd;text-align:center;">${label("YOUR CODE")}<p style="margin:10px 0 0;font:20px/1.3 'Courier New',Courier,monospace;letter-spacing:3px;color:#24231f;">${escapeHtml(code)}</p></div>`;
 }

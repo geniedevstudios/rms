@@ -58,20 +58,26 @@ function accraClock() {
   return { hour: hour % 24, minute };
 }
 
-function clampDate(year: string, month: string, date: string) {
-  const today = accraToday();
+/** Keeps a day between `from` (default today) and `until` (default ten years on). */
+function clampDate(year: string, month: string, date: string, from = accraToday(), until = "") {
+  const today = from;
   const start = Number(today.slice(0, 4));
+  const end = until ? Number(until.slice(0, 4)) : start + yearSpan - 1;
   let yearNum = Number(year);
   if (yearNum < start) yearNum = start;
-  if (yearNum >= start + yearSpan) yearNum = start + yearSpan - 1;
+  if (yearNum > end) yearNum = end;
   const nextYear = String(yearNum);
   let monthNum = Number(month);
   const minMonth = nextYear === today.slice(0, 4) ? Number(today.slice(5, 7)) : 1;
+  const maxMonth = until && nextYear === until.slice(0, 4) ? Number(until.slice(5, 7)) : 12;
   if (monthNum < minMonth) monthNum = minMonth;
-  if (monthNum > 12) monthNum = 12;
+  if (monthNum > maxMonth) monthNum = maxMonth;
   const nextMonth = String(monthNum).padStart(2, "0");
-  const max = daysInMonth(yearNum, monthNum);
-  let dayNum = Math.min(Number(date) || 1, max);
+  const lastDay =
+    until && nextYear === until.slice(0, 4) && nextMonth === until.slice(5, 7)
+      ? Number(until.slice(8, 10))
+      : daysInMonth(yearNum, monthNum);
+  let dayNum = Math.min(Number(date) || 1, lastDay);
   const minDay =
     nextYear === today.slice(0, 4) && nextMonth === today.slice(5, 7)
       ? Number(today.slice(8, 10))
@@ -234,33 +240,48 @@ export function WheelDatePicker({
   onChange,
   withTime = false,
   timeOnly = false,
+  from,
+  until = "",
+  allDays = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   withTime?: boolean;
   timeOnly?: boolean;
+  /** Earliest day offered (YYYY-MM-DD). Defaults to today in Ghana. */
+  from?: string;
+  /** Latest day offered (YYYY-MM-DD). Defaults to ten years ahead. */
+  until?: string;
+  /** Offer Sundays too: for things that aren't studio appointments. */
+  allDays?: boolean;
 }) {
   const timed = withTime || timeOnly;
   const chosen = parts(value, timed);
-  const today = accraToday();
+  const today = from ?? accraToday();
+  const fit = (day: string) => (allDays ? day : nextStudioDay(day));
   const startYear = Number(today.slice(0, 4));
-  const years = Array.from({ length: yearSpan }, (_, index) => String(startYear + index));
-  const clamped = clampDate(chosen.year, chosen.month, chosen.date);
-  const day = timeOnly ? value.slice(0, 10) : nextStudioDay(`${clamped.year}-${clamped.month}-${clamped.date}`);
+  const endYear = until ? Number(until.slice(0, 4)) : startYear + yearSpan - 1;
+  const years = Array.from({ length: endYear - startYear + 1 }, (_, index) => String(startYear + index));
+  const clamped = clampDate(chosen.year, chosen.month, chosen.date, today, until);
+  const day = timeOnly ? value.slice(0, 10) : fit(`${clamped.year}-${clamped.month}-${clamped.date}`);
   const picked = timeOnly ? chosen : { ...chosen, year: day.slice(0, 4), month: day.slice(5, 7), date: day.slice(8, 10) };
   const slot = timed ? nearestTime(day, picked.hour, picked.minute) : { hour: picked.hour, minute: picked.minute };
   const monthStart = Number(picked.year) === startYear ? Number(today.slice(5, 7)) : 1;
+  const monthEnd = until && picked.year === until.slice(0, 4) ? Number(until.slice(5, 7)) : 12;
   const monthOptions = months
     .map((label, index) => ({ value: String(index + 1).padStart(2, "0"), label }))
-    .filter((option) => Number(option.value) >= monthStart);
-  const dayCount = daysInMonth(Number(picked.year), Number(picked.month));
+    .filter((option) => Number(option.value) >= monthStart && Number(option.value) <= monthEnd);
+  const dayCount =
+    until && picked.year === until.slice(0, 4) && picked.month === until.slice(5, 7)
+      ? Number(until.slice(8, 10))
+      : daysInMonth(Number(picked.year), Number(picked.month));
   const dayStart =
     picked.year === today.slice(0, 4) && picked.month === today.slice(5, 7)
       ? Number(today.slice(8, 10))
       : 1;
   const dates = Array.from({ length: dayCount - dayStart + 1 }, (_, index) =>
     String(dayStart + index).padStart(2, "0"),
-  ).filter((date) => isStudioDay(`${picked.year}-${picked.month}-${date}`));
+  ).filter((date) => allDays || isStudioDay(`${picked.year}-${picked.month}-${date}`));
   const slots = timed ? studioTimes(day) : [];
   const hourOptions = [...new Set(slots.map((item) => item.hour))].map((hour) => ({
     value: hour,
@@ -282,8 +303,8 @@ export function WheelDatePicker({
       onChange(`${value.slice(0, 10)}T${time.hour}:${time.minute}`);
       return;
     }
-    const date = clampDate(merged.year, merged.month, merged.date);
-    const nextDay = nextStudioDay(`${date.year}-${date.month}-${date.date}`);
+    const date = clampDate(merged.year, merged.month, merged.date, today, until);
+    const nextDay = fit(`${date.year}-${date.month}-${date.date}`);
     if (!timed) {
       onChange(nextDay);
       return;

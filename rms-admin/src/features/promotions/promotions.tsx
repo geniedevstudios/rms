@@ -108,12 +108,14 @@ function AdvertEditor({ kind, value, onChange, title, onRemove }: { kind: "banne
     <h2>{title ?? (popup ? "Welcome popup" : "Announcement bar")}</h2>
     <p className="muted">{popup ? "Appears on a fresh visit or refresh, once per page load. Skips checkout and order confirmation. With several pop-ups on, visits take turns." : "The slim announcement above the RIVERMINDSTYLE logo on every page."}</p>
     <label className="promotion-toggle"><input type="checkbox" checked={value.enabled} onChange={e => patch({ enabled: e.target.checked })} /> Show on the storefront</label>
+    {popup && <Field label="Top line" hint="The small title above the pop-up. Leave it empty to show only the close button."><input maxLength={80} value={value.topLine ?? "An invitation from RMS"} onChange={e => patch({ topLine: e.target.value })} /></Field>}
     {popup && <Field label="Headline"><input maxLength={120} value={value.title} onChange={e => patch({ title: e.target.value })} /></Field>}
     <Field label="Message"><textarea rows={popup ? 3 : 2} maxLength={1000} value={value.message} onChange={e => patch({ message: e.target.value })} /></Field>
     <Field label="Button text" hint="Leave blank for a message without a link."><input maxLength={60} value={value.buttonLabel} onChange={e => patch({ buttonLabel: e.target.value })} /></Field>
     <Field label="Button destination" hint="Choose a store page or a piece, collection or story ready to publish."><DestinationPicker value={value.buttonHref} onChange={buttonHref => patch({ buttonHref })} /></Field>
     {popup && <><MediaField label="Photograph (optional)" value={value.image} onChange={m => patch({ image: m.url, imageAlt: m.alt })} />{value.image && <><Field label="Image description"><input value={value.imageAlt} onChange={e => patch({ imageAlt: e.target.value })} /></Field><button className="text-button" onClick={() => patch({ image: "", imageAlt: "" })}>Remove photograph</button></>}</>}
     <div className={`promotion-preview ${popup ? "is-popup" : "is-banner"}`} aria-label={`${popup ? "Popup" : "Banner"} preview`}>
+      {popup && (value.topLine ?? "An invitation from RMS").trim() && <small className="promotion-preview-topline">{value.topLine ?? "An invitation from RMS"}</small>}
       {popup && value.image && <img src={value.image} alt={value.imageAlt} />}
       {popup && <h3>{value.title || "Your headline goes here"}</h3>}
       <p>{value.message || "Your message goes here"}</p>

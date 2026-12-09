@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, RotateCcw } from "lucide-react";
 import { siteContent } from "../../content/content";
 import { Link } from "../../routing/link";
 import { useMoney } from "../../features/currency/currency.context";
@@ -8,27 +8,45 @@ import { money } from "../../lib/format-currency";
 import { openPaystack, preparePaystack } from "../../features/payments/paystack";
 import { readReply, problemMessage } from "../../lib/problem";
 import { optimizedImage } from "../../shared/media-url.mjs";
+import { WheelDatePicker, accraToday } from "../../shared/wheel-picker";
+import { GiftCard3D, type GiftDesign } from "./gift-card-3d";
 import "../checkout/checkout.styles.css";
 import "./gift-cards.styles.css";
 
-type Issued = { code: string; amount: number; forSelf: boolean; recipientName: string; recipientEmail: string; deliverOn: string };
+type Issued = {
+  code: string; amount: number; forSelf: boolean; recipientName: string; recipientEmail: string;
+  deliverOn: string; purchaserName: string; message: string; design: GiftDesign;
+};
 
 async function post<T>(path: string, body: unknown) {
   const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   return readReply<T>(response, "The gift card could not be bought. Please try again.");
 }
-const isoDay = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+const shift = (day: string, count: number) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + count)).toISOString().slice(0, 10);
+};
 const written = (day: string) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const finishes: { id: GiftDesign; label: string }[] = [
+  { id: "burgundy", label: "Burgundy" },
+  { id: "pearl", label: "Pearl" },
+];
 
 export function GiftCards() {
   const settings = siteContent.giftCards;
   const shown = useMoney();
   const amounts = settings?.amounts ?? [];
+  const today = accraToday();
   const [amount, setAmount] = useState(amounts[1] ?? amounts[0] ?? 0);
   const [forSelf, setForSelf] = useState(false);
   const [later, setLater] = useState(false);
+  const [deliverOn, setDeliverOn] = useState(() => shift(today, 1));
+  const [recipientName, setRecipientName] = useState("");
+  const [purchaserName, setPurchaserName] = useState("");
   const [message, setMessage] = useState("");
+  const [design, setDesign] = useState<GiftDesign>("burgundy");
+  const [flipped, setFlipped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [unconfirmed, setUnconfirmed] = useState("");
@@ -58,10 +76,10 @@ export function GiftCards() {
     let paidReference = "";
     try {
       const started = await post<{ accessCode: string; reference: string }>("/api/cms/gift-cards", {
-        amount, forSelf, message: forSelf ? "" : message.trim(),
-        purchaserName: text("purchaserName"), purchaserEmail: text("purchaserEmail"),
-        recipientName: text("recipientName"), recipientEmail: text("recipientEmail"),
-        deliverOn: !forSelf && later ? text("deliverOn") : "",
+        amount, forSelf, design, message: message.trim(),
+        purchaserName: purchaserName.trim(), purchaserEmail: text("purchaserEmail"),
+        recipientName: recipientName.trim(), recipientEmail: text("recipientEmail"),
+        deliverOn: !forSelf && later ? deliverOn : "",
       });
       await preparePaystack();
       paidReference = await openPaystack(started.accessCode, started.reference);
@@ -89,23 +107,36 @@ export function GiftCards() {
       <p>{issued.forSelf
         ? "We’ve emailed it to you as well. Enter the code under Gift card at checkout."
         : issued.deliverOn
-          ? `We’ll email it to ${issued.recipientName} on the morning of ${written(issued.deliverOn)}. A receipt is in your inbox.`
-          : `We’ve emailed it to ${issued.recipientName}. A receipt is in your inbox.`}</p>
-      <GiftCardFace amount={issued.amount} code={issued.code} />
-      <p className="gift-keep">Keep this code safe: it is the gift card.</p>
+          ? `We’ll email it to ${issued.recipientName} on the morning of ${written(issued.deliverOn)}. The code goes only to them, so it stays a surprise. Your receipt is in your inbox.`
+          : `We’ve emailed it to ${issued.recipientName}. The code goes only to them, so it stays a surprise. Your receipt is in your inbox.`}</p>
+      <GiftCard3D amount={issued.amount} recipient={issued.recipientName} purchaser={issued.purchaserName}
+        forSelf={issued.forSelf} message={issued.message} design={issued.design} code={issued.code} />
+      {issued.code && <p className="gift-code" aria-label="Your gift card code"><small>YOUR CODE</small><span>{issued.code}</span></p>}
       <Link to="/shop" className="button dark">Explore the shop <ArrowRight size={16} /></Link>
     </section>;
 
   return <section className="section checkout gift-page">
     <div className="gift-layout">
       <div className="gift-visual">
-        {settings.image
-          ? <img src={optimizedImage(settings.image, 1200)} alt={settings.imageAlt} />
-          : <GiftCardFace amount={amount} />}
+        <GiftCard3D amount={amount} recipient={recipientName} purchaser={purchaserName} forSelf={forSelf}
+          message={message} design={design} flipped={flipped}
+          photo={settings.image ? optimizedImage(settings.image, 1200) : undefined} />
+        <div className="gift-controls">
+          <div className="gift-finish" role="group" aria-label="Card colour">
+            {finishes.map((f) => (
+              <button key={f.id} type="button" className={`gift-swatch is-${f.id}`} aria-pressed={design === f.id}
+                aria-label={f.label} onClick={() => setDesign(f.id)} />
+            ))}
+            <span>{finishes.find((f) => f.id === design)?.label}</span>
+          </div>
+          <button type="button" className="gift-turn" onClick={() => setFlipped((v) => !v)}>
+            <RotateCcw size={14} /><span>{flipped ? "Show the front" : "Turn the card"}</span>
+          </button>
+        </div>
       </div>
       <form className="gift-form" onSubmit={buy}>
         <span className="eyebrow">THE GIFT CARD</span>
-        <h1>A gift, chosen by them.</h1>
+        <h1>For someone you love.</h1>
         <p className="gift-lead">Spend it on any piece, over one order or several. Sent by email, right away or on the day you choose.</p>
 
         <fieldset className="gift-choice" disabled={busy}>
@@ -131,12 +162,15 @@ export function GiftCards() {
         {!forSelf && <>
           <h2>Their details</h2>
           <div className="form-row">
-            <label>Their name<input name="recipientName" required maxLength={80} autoComplete="off" /></label>
-            <label>Their email<input name="recipientEmail" type="email" required maxLength={254} autoComplete="off" autoCapitalize="none" /></label>
+            <label>Their name<input name="recipientName" required maxLength={80} autoComplete="off" value={recipientName}
+              onChange={(e) => setRecipientName(e.target.value)} onFocus={() => setFlipped(false)} /></label>
+            <label>Their email<input name="recipientEmail" type="email" required maxLength={254} autoComplete="off" autoCapitalize="none"
+              onFocus={() => setFlipped(false)} /></label>
           </div>
           <label>A message (optional)
-            <textarea name="message" maxLength={400} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Happy birthday. Something for you, from me." />
-            <small className="gift-count">{message.length}/400</small>
+            <textarea name="message" maxLength={400} value={message} onChange={(e) => setMessage(e.target.value)}
+              onFocus={() => setFlipped(true)} placeholder="Happy birthday. Something for you, from me." />
+            <small className="gift-count">{message.length}/400 · shown on the back of the card</small>
           </label>
           <fieldset className="gift-choice" disabled={busy}>
             <legend>When should we send it?</legend>
@@ -144,15 +178,17 @@ export function GiftCards() {
               <label className={!later ? "is-chosen" : ""}><input type="radio" name="when" checked={!later} onChange={() => setLater(false)} />Right after payment</label>
               <label className={later ? "is-chosen" : ""}><input type="radio" name="when" checked={later} onChange={() => setLater(true)} />On a day I choose</label>
             </div>
-            {later && <label className="gift-date">Sending day · arrives in the morning, Ghana time
-              <input name="deliverOn" type="date" required min={isoDay(1)} max={isoDay(365)} defaultValue={isoDay(1)} />
-            </label>}
+            {later && <div className="field gift-date">
+              <span>Sending day · it arrives that morning, Ghana time</span>
+              <WheelDatePicker value={deliverOn} onChange={setDeliverOn} from={shift(today, 1)} until={shift(today, 365)} allDays />
+            </div>}
           </fieldset>
         </>}
 
         <h2>Your details</h2>
         <div className="form-row">
-          <label>Your name<input name="purchaserName" required maxLength={80} autoComplete="name" /></label>
+          <label>Your name<input name="purchaserName" required maxLength={80} autoComplete="name" value={purchaserName}
+            onChange={(e) => setPurchaserName(e.target.value)} onFocus={() => setFlipped(false)} /></label>
           <label>Your email<input name="purchaserEmail" type="email" required maxLength={254} autoComplete="email" autoCapitalize="none" /></label>
         </div>
 
@@ -168,12 +204,4 @@ export function GiftCards() {
       </form>
     </div>
   </section>;
-}
-
-function GiftCardFace({ amount, code }: { amount: number; code?: string }) {
-  return <div className="gift-face" aria-label={`Gift card, ${money(amount)}`}>
-    <span>RIVERMINDSTYLE</span>
-    <strong>{money(amount)}</strong>
-    {code ? <code>{code}</code> : <em>Gift card</em>}
-  </div>;
 }

@@ -96,6 +96,8 @@ export type PromotionAdvert = {
   buttonHref: string;
   image: string;
   imageAlt: string;
+  /** Pop-ups only: the small title bar above it. Missing means "An invitation from RMS"; empty hides the bar. */
+  topLine?: string;
 };
 /** A percent off chosen pieces for whole days in Ghana time (YYYY-MM-DD). */
 export type Sale = {
