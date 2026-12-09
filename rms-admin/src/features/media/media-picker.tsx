@@ -9,6 +9,7 @@ import { DriveImportReview } from "./drive-import-review";
 import { mediaSortOptions, sortMedia, useMediaSort, type MediaSort } from "./media-sort";
 import { SelectMenu } from "../../components/select-menu/select-menu";
 import type { Media } from "../../../shared/content.types";
+import { heicToJpeg, isHeicFile, withHeic } from "./heic";
 // Google's Drive picker can't be narrower than 566px, so on phones it can't open properly.
 // Phones list Google Drive in their own file chooser, so the Drive option uses that instead.
 const narrowQuery = "(max-width: 599px)";
@@ -46,6 +47,10 @@ export function UploadButton({
   const mimeTypes = kind === "image" ? images : kind === "video" ? videos : images + "," + videos;
 
   async function uploadFile(file: File, onFileProgress?: (percent: number) => void) {
+    if (kind !== "video" && (await isHeicFile(file))) {
+      setStatus("Converting iPhone photo to JPG… this can take 20 seconds");
+      file = await heicToJpeg(file, file.name);
+    }
     if (kind && !file.type.startsWith(kind + "/")) throw new Error(`Choose a ${kind} file.`);
     if (file.size > (file.type.startsWith("image/") ? 15 : 100) * 1024 * 1024) {
       throw new Error("Images must be under 15 MB and videos under 100 MB.");
@@ -107,7 +112,7 @@ export function UploadButton({
         tabIndex={-1}
         aria-hidden="true"
         multiple={!onUploaded}
-        accept={mimeTypes}
+        accept={kind === "video" ? mimeTypes : withHeic(mimeTypes) + ",.heic,.heif"}
         onChange={(event) => void fromDevice(event.target.files)}
       />
       {driveSelection && (

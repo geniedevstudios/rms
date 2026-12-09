@@ -1,3 +1,4 @@
+import { heicToJpeg, isHeicFile, isHeicType, withHeic } from "./heic";
 const clientId = import.meta.env.VITE_GOOGLE_DRIVE_CLIENT_ID?.trim();
 const apiKey = import.meta.env.VITE_GOOGLE_PICKER_API_KEY?.trim();
 const projectNumber = import.meta.env.VITE_GOOGLE_DRIVE_PROJECT_NUMBER?.trim();
@@ -113,7 +114,7 @@ export async function chooseDriveFiles(mimeTypes: string, multiple: boolean, exi
 
   const view = new picker.DocsView()
     .setIncludeFolders(true)
-    .setMimeTypes(mimeTypes)
+    .setMimeTypes(withHeic(mimeTypes))
     .setMode(picker.DocsViewMode.LIST);
   const builder = new picker.PickerBuilder()
     .addView(view)
@@ -123,7 +124,7 @@ export async function chooseDriveFiles(mimeTypes: string, multiple: boolean, exi
     .setDeveloperKey(apiKey)
     .setOAuthToken(token)
     .setOrigin(window.location.origin)
-    .setSelectableMimeTypes(mimeTypes)
+    .setSelectableMimeTypes(withHeic(mimeTypes))
     // Google's default is 1051×650, wider than a phone; fit the screen instead.
     .setSize(
       Math.max(320, Math.min(1051, window.innerWidth - 16)),
@@ -176,7 +177,7 @@ export async function downloadDriveFile(id: string, token: string, mimeTypes: st
   const metadata = await fetch(`${url}?supportsAllDrives=true&fields=name,mimeType,size,capabilities(canDownload)`, options);
   if (!metadata.ok) throw new Error("Google Drive could not read the selected file.");
   const { name, mimeType, size, capabilities } = await metadata.json();
-  if (!mimeTypes.split(",").includes(mimeType)) throw new Error(`${name} is an unsupported file type.`);
+  if (!withHeic(mimeTypes).split(",").includes(mimeType)) throw new Error(`${name} is an unsupported file type.`);
   if (capabilities?.canDownload === false) throw new Error(`Your Google account cannot download ${name}.`);
   const bytes = Number(size);
   if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > (mimeType.startsWith("image/") ? 15 : 100) * 1024 * 1024) {
@@ -185,6 +186,10 @@ export async function downloadDriveFile(id: string, token: string, mimeTypes: st
   const response = await fetch(`${url}?alt=media&supportsAllDrives=true`, options);
   if (!response.ok) throw new Error(`Google Drive could not download ${name}.`);
   const blob = await response.blob();
+  if (isHeicType(mimeType) || await isHeicFile(blob)) {
+    if (!mimeTypes.split(",").includes("image/jpeg")) throw new Error(`${name} is an unsupported file type.`);
+    return heicToJpeg(blob, name);
+  }
   // Drive reports a type from the file name, which is often wrong (a WebP or PNG
   // saved as .jpg, for example). Trust the file's own bytes, as the server does.
   const actual = await sniffMediaType(blob);
