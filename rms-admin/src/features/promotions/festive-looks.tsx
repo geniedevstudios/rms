@@ -20,14 +20,14 @@ const seasons: { season: FestiveLook["season"]; name: string; about: string; swa
   {
     season: "christmas",
     name: "Christmas",
-    about: "Claret satin top bar, a ribbon and bow on the homepage photo, and gold stars and bows drifting down every page.",
+    about: "A velvet bow on the homepage photo, with snowflakes, little velvet bows and cherries drifting down every page.",
     swatch: "#7d1b2a",
     dates: () => upcoming("12-01", "12-31"),
   },
   {
     season: "valentine",
     name: "Valentine’s",
-    about: "Rose-pink satin top bar, a pink ribbon and bow on the homepage photo, and rose-gold stars and hearts drifting down every page.",
+    about: "A velvet bow on the homepage photo, with hearts, little velvet bows and cherries drifting down every page.",
     swatch: "#c9798a",
     dates: () => upcoming("02-01", "02-15"),
   },

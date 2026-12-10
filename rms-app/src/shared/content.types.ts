@@ -94,6 +94,10 @@ export type PromoCode = {
   active: boolean;
   /** Piece ids the code is limited to; absent means every piece in the bag. */
   pieces?: string[];
+  /** Most paid orders that can use the code in total; absent means no limit. */
+  maxUses?: number;
+  /** Most paid orders one email can use the code on; absent means no limit. */
+  maxPerCustomer?: number;
 };
 export type PromotionAdvert = {
   enabled: boolean;
@@ -105,6 +109,10 @@ export type PromotionAdvert = {
   imageAlt: string;
   /** Pop-ups only: the small title bar above it. Missing means "An invitation from RMS"; empty hides the bar. */
   topLine?: string;
+  /** Pop-ups only: a small cut-out picture (from the media library) tucked into a bottom corner. */
+  cornerImage?: string;
+  /** Which bottom corner; missing means the left. */
+  cornerSide?: "left" | "right";
 };
 /** A percent off chosen pieces for whole days in Ghana time (YYYY-MM-DD). */
 export type Sale = {

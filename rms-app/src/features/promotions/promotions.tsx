@@ -65,6 +65,7 @@ export function PromotionPopup() {
         {popup.buttonLabel && <Link className="button dark" to={popup.buttonHref}>{popup.buttonLabel}<ArrowRight size={16} /></Link>}
         <button className="text-link" onClick={() => setDismissed(true)}>Continue exploring</button>
       </div>
+      {popup.cornerImage && <img className={`store-promotion-corner is-${popup.cornerSide ?? "left"}`} src={popup.cornerImage} alt="" aria-hidden="true" />}
     </div>
   </Overlay>;
 }

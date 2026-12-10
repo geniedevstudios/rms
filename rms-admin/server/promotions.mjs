@@ -18,6 +18,9 @@ export function validatePromotions(promotions, media) {
     check(code.pieces === undefined || (Array.isArray(code.pieces) && code.pieces.length >= 1 && code.pieces.length <= 200 &&
       new Set(code.pieces).size === code.pieces.length && code.pieces.every((id) => typeof id === "string" && /^[a-z0-9-]{1,96}$/.test(id))),
       `Choose valid pieces for ${code.code}.`);
+    for (const limit of ["maxUses", "maxPerCustomer"])
+      check(code[limit] === undefined || (Number.isInteger(code[limit]) && code[limit] >= 1 && code[limit] <= 100000),
+        `Enter a whole number of uses from 1 to 100000 for ${code.code}, or leave it blank.`);
     check(Number.isFinite(code.minimumSpend) && code.minimumSpend >= 0 && code.minimumSpend <= 1e7 && typeof code.active === "boolean", "Enter a valid minimum spend and promo status.");
     check(code.expiresOn === "" || (typeof code.expiresOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(code.expiresOn) && Number.isFinite(Date.parse(code.expiresOn)) && new Date(code.expiresOn).toISOString().startsWith(code.expiresOn)), "Choose a valid expiry date.");
   }
@@ -48,6 +51,9 @@ export function validatePromotions(promotions, media) {
   for (const [key, ad] of adverts) {
     check(ad && typeof ad.enabled === "boolean" && text(ad.title, 120) && text(ad.message, 1000) && text(ad.buttonLabel, 60) && text(ad.imageAlt) && text(ad.image, 2000), "Complete the advertisement fields.");
     check(ad.topLine === undefined || text(ad.topLine, 80), "Keep the pop-up's top line to 80 characters.");
+    check(ad.cornerImage === undefined || (key === "popup" && text(ad.cornerImage, 2000) && media.some(m => m.url === ad.cornerImage && m.type === "image")),
+      "Choose the pop-up's corner picture from the media library.");
+    check(ad.cornerSide === undefined || ["left", "right"].includes(ad.cornerSide), "Choose the left or right corner for the pop-up's picture.");
     check(typeof ad.buttonHref === "string" && /^\/(?!\/)[a-zA-Z0-9/?=&%._#-]*$/.test(ad.buttonHref), "Use a storefront path for advertisement links, such as /shop.");
     check(!ad.enabled || (ad.message.trim() && (key !== "popup" || ad.title.trim())), "Add a message (and a popup title) before enabling the advertisement.");
     check(!ad.image || media.some(m => m.url === ad.image && m.type === "image"), "Choose an advertisement image from the media library.");
@@ -69,7 +75,8 @@ function checkPersonal(personal, email, now) {
 
 // Only server-owned prices, the sale in shared/sale.mjs, and published or personal codes affect the amount charged.
 // `personal` is the stored record for an RMS25- code (or null when it doesn't exist); `email` is the checkout email.
-export function quoteCheckout(published, body, now = Date.now(), { personal = null, email = "" } = {}) {
+// `uses` counts paid orders that already used a published code: { total, byEmail } (null when not looked up).
+export function quoteCheckout(published, body, now = Date.now(), { personal = null, email = "", uses = null } = {}) {
   check(Array.isArray(body.items) && body.items.length > 0 && body.items.length <= 30, "Add pieces to your bag.");
   const catalog = [...published.products, ...published.customDesigns].filter(p => p.status === "active");
   const items = body.items.map(item => {
@@ -114,6 +121,12 @@ export function quoteCheckout(published, body, now = Date.now(), { personal = nu
     const promo = published.promotions?.codes.find(p => p.code === promoCode && p.active);
     check(promo && (!promo.expiresOn || now <= Date.parse(`${promo.expiresOn}T23:59:59.999Z`)), "This promo code is unavailable or has expired.");
     check(subtotalCents >= Math.round(promo.minimumSpend * 100), `This code requires a minimum spend of GH₵ ${promo.minimumSpend.toFixed(2)}.`);
+    if (promo.maxUses) check(!uses || uses.total < promo.maxUses, "This code has been used as many times as it can be.");
+    if (promo.maxPerCustomer) {
+      check(String(email || "").trim(), "Enter your email, then apply your code.");
+      check(!uses || uses.byEmail < promo.maxPerCustomer,
+        promo.maxPerCustomer === 1 ? "You’ve already used this code." : `You’ve already used this code ${promo.maxPerCustomer} times.`);
+    }
     // A code limited to some pieces discounts only those pieces (after any sale on them).
     const limited = Array.isArray(promo.pieces) && promo.pieces.length > 0;
     const base = limited

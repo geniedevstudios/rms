@@ -359,6 +359,14 @@ export function createRecords(client) {
         if (error) throw unavailable(error);
         return { order: stored, created: true };
       },
+      /** Paid orders that used a promo code: in total, and by this email. */
+      async codeUses(code, email = "") {
+        const { data, error } = await client.from("orders").select("email").eq("paid", true).eq("record->>promoCode", code);
+        if (error) throw unavailable(error);
+        const who = String(email).trim().toLowerCase();
+        const rows = data || [];
+        return { total: rows.length, byEmail: who ? rows.filter((row) => String(row.email || "").toLowerCase() === who).length : 0 };
+      },
       async markStockTaken(id) {
         const { data, error } = await client
           .from("orders")

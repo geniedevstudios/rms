@@ -89,3 +89,8 @@
 .promotion-sale-quick { display:flex; flex-wrap:wrap; gap:16px; margin:4px 0 12px; }
 .promotion-code-pieces { display:grid; gap:10px; margin:4px 0 14px; }
 .promotion-code-pieces .product-checklist { max-height:260px; overflow:auto; overscroll-behavior:contain; }
+.promotion-preview.is-popup { position:relative; }
+.promotion-preview-corner { position:absolute; bottom:10px; width:72px; height:auto; transform:rotate(-8deg); pointer-events:none; filter:drop-shadow(0 3px 5px rgba(0,0,0,.18)); }
+.promotion-preview-corner.is-left { left:10px; }
+.promotion-preview-corner.is-right { right:10px; transform:rotate(8deg); }
+.promotion-hint { font-size:12px; margin:-6px 0 12px; }

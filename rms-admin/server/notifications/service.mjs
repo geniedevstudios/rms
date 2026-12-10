@@ -130,7 +130,12 @@ export function createNotifications({
   async function price(published, body, email) {
     const code = String(body?.promoCode || "").trim().toUpperCase();
     const personal = personalCodePattern.test(code) && offers ? await offers.find(code) : null;
-    return withGiftCard(quoteCheckout(published, body, now(), { personal, email }), body?.giftCard);
+    // Codes with a use limit are counted against paid orders.
+    const promo = !personal && code ? published.promotions?.codes?.find((p) => p.code === code && p.active) : null;
+    const uses = promo && (promo.maxUses || promo.maxPerCustomer) && typeof orderBook.codeUses === "function"
+      ? await orderBook.codeUses(code, email)
+      : null;
+    return withGiftCard(quoteCheckout(published, body, now(), { personal, email, uses }), body?.giftCard);
   }
   const dayOf = (iso) => new Intl.DateTimeFormat("en-GH", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Accra" }).format(new Date(iso));
   // A gift card pays what it can of the total after offers; the rest goes through Paystack.

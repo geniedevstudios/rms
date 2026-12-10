@@ -14,6 +14,16 @@ import { FestiveLooks } from "./festive-looks";
 import "./promotions.styles.css";
 
 const pieceNames = (ids: string[], pieces: Product[]) => pieces.filter(p => ids.includes(p.id)).map(p => p.name).join(", ") || "chosen pieces";
+/** Sets or clears (blank) a use limit on a code. */
+const withLimit = (code: PromoCode, key: "maxUses" | "maxPerCustomer", raw: string): PromoCode => {
+  const next = { ...code };
+  if (raw.trim() === "") delete next[key]; else next[key] = Number(raw);
+  return next;
+};
+const usesText = (code: PromoCode) => [
+  code.maxUses ? `Up to ${code.maxUses} ${code.maxUses === 1 ? "use" : "uses"}` : "",
+  code.maxPerCustomer ? (code.maxPerCustomer === 1 ? "Once per customer" : `${code.maxPerCustomer} per customer`) : "",
+].filter(Boolean).join(" · ");
 const freshCode = (): PromoCode => ({ code: "", type: "percentage", value: 10, minimumSpend: 0, expiresOn: "", active: true });
 
 export function Promotions() {
@@ -44,6 +54,8 @@ export function Promotions() {
     if (!Number.isFinite(next.value) || next.value <= 0 || next.value > (next.type === "percentage" ? 99 : 1e7) || !Number.isFinite(next.minimumSpend) || next.minimumSpend < 0) {
       setError("Enter a positive discount and a valid minimum spend. Percentage discounts can be up to 99%."); return;
     }
+    for (const limit of [next.maxUses, next.maxPerCustomer])
+      if (limit !== undefined && !(Number.isInteger(limit) && limit >= 1 && limit <= 100000)) { setError("Enter whole numbers of uses from 1 to 100000, or leave them blank."); return; }
     if (next.pieces && !next.pieces.length) { setError("Choose at least one piece, or let the code work on every piece."); return; }
     change(s => { s.codes = original ? s.codes.map(c => c.code === original ? next : c) : [...s.codes, next]; });
     setEditing(null);
@@ -65,7 +77,7 @@ export function Promotions() {
         Festive look <span>{festiveOn ? "On" : "Off"}</span></button>
     </div>
     <PageHeading eyebrow="A LITTLE MORE TO LOVE" title={tab === "discounts" ? "Offers that feel like a gift." : tab === "site" ? "A word before they browse." : tab === "festive" ? "Dressed for the season." : "For someone they love."}
-      description={tab === "discounts" ? "Sales take a percent off chosen pieces for set days. Promo codes are typed in at checkout." : tab === "site" ? "The slim bar above the logo, and the pop-ups that greet a visit. Save and publish to make changes live." : tab === "festive" ? "A ribbon, a bow and a little sparkle for the holidays. Save and publish to make changes live." : "Let people buy a gift card for someone, or for themselves. Save and publish to make changes live."} />
+      description={tab === "discounts" ? "Sales take a percent off chosen pieces for set days. Promo codes are typed in at checkout." : tab === "site" ? "The slim bar above the logo, and the pop-ups that greet a visit. Save and publish to make changes live." : tab === "festive" ? "A velvet bow and a gentle drift of snow for the holidays. Save and publish to make changes live." : "Let people buy a gift card for someone, or for themselves. Save and publish to make changes live."} />
     {tab === "discounts" && <>
     <SalesEditor />
     <section className="panel promotion-codes">
@@ -75,7 +87,7 @@ export function Promotions() {
         <div className="promotion-code-list">{[...settings.codes].reverse().map(code => {
           const expired = !!code.expiresOn && code.expiresOn < new Date().toISOString().slice(0, 10);
           return <div className="promotion-code" key={code.code}>
-            <div><strong>{code.code}</strong><p>{code.type === "percentage" ? `${code.value}%` : `GH₵ ${code.value.toFixed(2)}`} off{code.minimumSpend ? ` · Spend GH₵ ${code.minimumSpend.toFixed(2)}` : " · No minimum spend"}</p>{code.pieces?.length ? <p>Only on {pieceNames(code.pieces, [...content.products, ...content.customDesigns])}</p> : null}<small>{code.expiresOn ? `Expires ${code.expiresOn} at the end of the day (Ghana time)` : "No expiry date"}</small></div>
+            <div><strong>{code.code}</strong><p>{code.type === "percentage" ? `${code.value}%` : `GH₵ ${code.value.toFixed(2)}`} off{code.minimumSpend ? ` · Spend GH₵ ${code.minimumSpend.toFixed(2)}` : " · No minimum spend"}</p>{usesText(code) ? <p>{usesText(code)}</p> : null}{code.pieces?.length ? <p>Only on {pieceNames(code.pieces, [...content.products, ...content.customDesigns])}</p> : null}<small>{code.expiresOn ? `Expires ${code.expiresOn} at the end of the day (Ghana time)` : "No expiry date"}</small></div>
             <span className={`badge ${code.active && !expired ? "green" : ""}`}>{expired ? "Expired" : code.active ? "Active" : "Inactive"}</span>
             <div className="row-actions"><button className="button secondary" onClick={() => edit(code)}>Edit</button><button className="button secondary" onClick={() => change(s => { s.codes.find(c => c.code === code.code)!.active = !code.active; })}>{code.active ? "Deactivate" : "Activate"}</button><button className="icon-button" aria-label={`Delete ${code.code}`} onClick={() => setRemoving(code.code)}><Trash2 size={16} /></button></div>
           </div>;
@@ -94,6 +106,12 @@ export function Promotions() {
       <div className="form-grid"><Field label={editing.type === "percentage" ? "Discount (%)" : "Discount (GH₵)"}><input type="number" min="0.01" max={editing.type === "percentage" ? 99 : 1e7} step="0.01" value={editing.value} onChange={e => setEditing({ ...editing, value: e.target.valueAsNumber })} /></Field>
       <Field label="Minimum spend (GH₵)"><input type="number" min="0" step="0.01" value={editing.minimumSpend} onChange={e => setEditing({ ...editing, minimumSpend: e.target.valueAsNumber })} /></Field></div>
       <Field label="Expiry date" hint="Optional. Valid until the end of this day in Ghana."><input type="date" value={editing.expiresOn} onChange={e => setEditing({ ...editing, expiresOn: e.target.value })} /></Field>
+      <div className="form-grid">
+        <Field label="Total uses" hint="Optional. How many orders can use it altogether. Blank means no limit.">
+          <input type="number" min="1" step="1" placeholder="No limit" value={editing.maxUses ?? ""} onChange={e => setEditing(withLimit(editing, "maxUses", e.target.value))} /></Field>
+        <Field label="Uses per customer" hint="Optional. How many orders each email can use it on. 1 means once each.">
+          <input type="number" min="1" step="1" placeholder="No limit" value={editing.maxPerCustomer ?? ""} onChange={e => setEditing(withLimit(editing, "maxPerCustomer", e.target.value))} /></Field>
+      </div>
       <Field label="Works on"><SelectMenu label="Works on" value={editing.pieces ? "chosen" : "all"} options={[{ value: "all", label: "Every piece in the bag" }, { value: "chosen", label: "Only pieces I choose" }]}
         onChange={value => { const next = { ...editing }; if (value === "chosen") next.pieces = editing.pieces ?? []; else delete next.pieces; setEditing(next); }} /></Field>
       {editing.pieces && <CodePieces chosen={editing.pieces} onChange={pieces => setEditing({ ...editing, pieces })} />}
@@ -117,12 +135,17 @@ function AdvertEditor({ kind, value, onChange, bare = false }: { kind: "banner" 
     <Field label="Button text" hint="Leave blank for a message without a link."><input maxLength={60} value={value.buttonLabel} onChange={e => patch({ buttonLabel: e.target.value })} /></Field>
     <Field label="Button destination" hint="Choose a store page or a piece, collection or story ready to publish."><DestinationPicker value={value.buttonHref} onChange={buttonHref => patch({ buttonHref })} /></Field>
     {popup && <><MediaField label="Photograph (optional)" value={value.image} onChange={m => patch({ image: m.url, imageAlt: m.alt })} />{value.image && <><Field label="Image description"><input value={value.imageAlt} onChange={e => patch({ imageAlt: e.target.value })} /></Field><button className="text-button" onClick={() => patch({ image: "", imageAlt: "" })}>Remove photograph</button></>}</>}
+    {popup && <><MediaField label="Corner picture (optional)" value={value.cornerImage ?? ""} onChange={m => patch({ cornerImage: m.url })} />
+      <p className="muted promotion-hint">A small cut-out with a see-through background (PNG or WebP), like a wrapped gift. It sits in a bottom corner of the pop-up.</p>
+      {value.cornerImage && <><Field label="Corner"><SelectMenu label="Corner" value={value.cornerSide ?? "left"} options={[{ value: "left", label: "Bottom left" }, { value: "right", label: "Bottom right" }]} onChange={side => patch({ cornerSide: side as "left" | "right" })} /></Field>
+        <button className="text-button" onClick={() => { const next = { ...value }; delete next.cornerImage; delete next.cornerSide; onChange(next); }}>Remove corner picture</button></>}</>}
     <div className={`promotion-preview ${popup ? "is-popup" : "is-banner"}`} aria-label={`${popup ? "Popup" : "Banner"} preview`}>
       {popup && (value.topLine ?? "An invitation from RMS").trim() && <small className="promotion-preview-topline">{value.topLine ?? "An invitation from RMS"}</small>}
       {popup && value.image && <img src={value.image} alt={value.imageAlt} />}
       {popup && <h3>{value.title || "Your headline goes here"}</h3>}
       <p>{value.message || "Your message goes here"}</p>
       {value.buttonLabel && <span>{value.buttonLabel} →</span>}
+      {popup && value.cornerImage && <img className={`promotion-preview-corner is-${value.cornerSide ?? "left"}`} src={value.cornerImage} alt="" />}
     </div>
   </>;
   if (bare) return fields;

@@ -145,6 +145,12 @@ export function createOrderStore(directory) {
       await write(orders);
       return order;
     }); },
+    /** Paid orders that used a promo code: in total, and by this email. */
+    async codeUses(code, email = "") {
+      const used = (await read()).filter((order) => order.paid !== false && order.promoCode === code);
+      const who = String(email).trim().toLowerCase();
+      return { total: used.length, byEmail: who ? used.filter((order) => String(order.email || "").toLowerCase() === who).length : 0 };
+    },
     async statuses(ids) {
       const wanted = new Set(ids.filter((id) => typeof id === "string"));
       const orders = await read();

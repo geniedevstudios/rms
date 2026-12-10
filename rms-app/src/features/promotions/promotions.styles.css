@@ -1,6 +1,6 @@
 .announcement { gap:8px; flex-wrap:wrap; text-align:center; height:auto; min-height:30px; padding:6px 16px; }
 .announcement > span { overflow-wrap:anywhere; }
-.store-promotion { background:#f4eeea; }
+.store-promotion { position:relative; background:#f4eeea; }
 .store-promotion > img { display:block; width:100%; max-height:200px; object-fit:cover; object-position:center 25%; }
 .store-promotion-copy { padding:28px 30px; text-align:center; }
 .store-promotion h2 { font-size:clamp(28px,4vw,36px); line-height:1.12; margin:14px 0; overflow-wrap:anywhere; }
@@ -14,5 +14,9 @@
 .checkout-promo-entry .button { padding:12px 18px; }
 .checkout-promo p { font-size:12px; line-height:1.7; }
 .checkout-promo .text-link { font-size:12px; margin-left:8px; }
-@media(max-width:480px) { .store-promotion-copy { padding:24px 20px; } .store-promotion > img { max-height:160px; } }
+/* A cut-out tucked into a bottom corner, clear of the button and the close link. */
+.store-promotion > .store-promotion-corner { position:absolute; bottom:14px; width:104px; height:auto; max-height:none; object-fit:contain; transform:rotate(-8deg); pointer-events:none; filter:drop-shadow(0 4px 6px rgba(0,0,0,.18)); }
+.store-promotion > .store-promotion-corner.is-left { left:14px; }
+.store-promotion > .store-promotion-corner.is-right { right:14px; transform:rotate(8deg); }
+@media(max-width:480px) { .store-promotion-copy { padding:24px 20px; } .store-promotion > img { max-height:160px; } .store-promotion > .store-promotion-corner { width:72px; bottom:10px; } .store-promotion > .store-promotion-corner.is-left { left:8px; } .store-promotion > .store-promotion-corner.is-right { right:8px; } }
 @media(max-width:760px) { .announcement { height:auto; } .announcement > a { font-size:8px; gap:6px; } }
