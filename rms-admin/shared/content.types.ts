@@ -128,8 +128,6 @@ export type Promotions = {
   banner: PromotionAdvert;
   /** The first pop-up. */
   popup: PromotionAdvert;
-  /** Pieces (ids) that promo codes and waitlist codes don't discount. Sales still apply to them. */
-  codeExclusions?: string[];
   /** Further pop-ups. The shop shows one pop-up per visit, taking turns between those switched on. */
   morePopups?: (PromotionAdvert & { id: string })[];
 };

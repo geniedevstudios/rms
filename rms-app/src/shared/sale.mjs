@@ -5,7 +5,7 @@
 
 const day = /^\d{4}-\d{2}-\d{2}$/;
 export const maxSalePercent = 90;
-// Personal waitlist codes (RMS25-…) give this percent on every piece codes cover, replacing a smaller sale percent.
+// Personal waitlist codes (RMS25-…) replace the sale percent with their own on sale pieces.
 export const defaultCodePercent = 25;
 
 /** A sale's days as timestamps, or null when they aren't valid. */

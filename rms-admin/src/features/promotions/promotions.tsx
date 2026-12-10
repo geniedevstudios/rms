@@ -79,7 +79,6 @@ export function Promotions() {
           </div>;
         })}</div>}
     </section>
-    <CodeExclusions />
     </>}
     {tab === "gift-cards" && <GiftCardsEditor />}
     {tab === "festive" && <FestiveLooks />}
@@ -248,7 +247,7 @@ function SalesEditor() {
   }
   return <section className="panel promotion-sales">
     <div className="promotion-section-heading"><div><h2>Sales</h2>
-      <p className="muted">A percent off chosen pieces for whole days, Ghana time. Waitlist codes give 25% off; on sale pieces they replace a smaller sale percent.</p></div>
+      <p className="muted">A percent off chosen pieces for whole days, Ghana time. Waitlist codes give 25% on the same pieces instead.</p></div>
       <button className="button" onClick={() => open()}><Plus size={16} /> Create sale</button></div>
     {!sales.length ? <p className="promotion-empty">No sales yet.</p> :
       <div className="promotion-code-list">{sales.map(sale => {
@@ -329,33 +328,3 @@ function SalePieces({ sale, onChange }: { sale: Sale; onChange: (pieces: string[
   </div>;
 }
 
-/** Pieces the 20%-style promo codes and the 25% waitlist codes leave at full price (sales still apply). */
-function CodeExclusions() {
-  const { content, update } = useContent();
-  const [query, setQuery] = useState("");
-  const excluded = content.promotions?.codeExclusions ?? [];
-  const pieces = [...content.products, ...content.customDesigns];
-  const set = (ids: string[]) =>
-    update(c => { c.promotions ??= structuredClone(defaultPromotions); c.promotions.codeExclusions = ids.length ? ids : undefined; });
-  const words = query.trim().toLowerCase();
-  const shown = words ? pieces.filter(piece => piece.name.toLowerCase().includes(words)) : pieces;
-  const names = pieces.filter(piece => excluded.includes(piece.id)).map(piece => piece.name);
-  return <section className="panel promotion-exclusions">
-    <div className="promotion-section-heading"><div><h2>Pieces codes don’t cover</h2>
-      <p className="muted">Promo codes and the 25% waitlist codes take nothing off these pieces. Everything else in the bag still gets the discount, and sales still apply to these.</p></div></div>
-    <p className="promotion-exclusions-summary">{names.length ? `${names.length} left out: ${names.join(", ")}` : "Codes cover every piece."}</p>
-    <div className="promotion-exclusions-tools">
-      <input type="search" placeholder="Find pieces, for example Jaga" value={query} onChange={e => setQuery(e.target.value)} aria-label="Find pieces" />
-      {words && shown.length > 0 && <button type="button" className="button secondary" onClick={() => set([...new Set([...excluded, ...shown.map(piece => piece.id)])])}>Leave out all {shown.length} shown</button>}
-      {excluded.length > 0 && <button type="button" className="text-button" onClick={() => set([])}>Clear</button>}
-    </div>
-    <div className="product-checklist promotion-exclusions-list">{shown.map(piece => {
-      const out = excluded.includes(piece.id);
-      return <label key={piece.id} className={out ? "is-out" : ""}>
-        <input type="checkbox" checked={out} onChange={e => set(e.target.checked ? [...excluded, piece.id] : excluded.filter(id => id !== piece.id))} />
-        <Thumb src={piece.image} />
-        <span>{piece.name}<small>{content.products.includes(piece) ? "Ready to wear" : "Made to order"}{out ? " · Full price with codes" : ""}</small></span>
-      </label>;
-    })}{!shown.length && <p className="muted">No pieces match.</p>}</div>
-  </section>;
-}
