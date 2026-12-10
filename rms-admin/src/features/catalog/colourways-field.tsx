@@ -5,7 +5,7 @@ import { availableSizes, sizingOf } from "../../../shared/product-sizes.mjs";
 import { createContentHandle } from "../../lib/content-handle";
 import { MediaField } from "../media/media-picker";
 import { AvailableSizesField } from "./available-sizes-field";
-import { Field } from "../../components/ui";
+import { ConfirmModal, Field } from "../../components/ui";
 import "./colourways-field.styles.css";
 
 const hex = /^#[0-9a-fA-F]{6}$/;
@@ -144,19 +144,17 @@ export function ColourwaysField({
     setDraft(next);
     onChange(plain(next));
   }
-  function switchSizing(next: "letters" | "uk") {
-    if (next === sizing) return;
-    const entered = draft.some((way) => way.stock?.length);
-    if (
-      entered &&
-      !confirm(
-        `Switch to ${next === "uk" ? "UK number sizes (6–22)" : "letter sizes (S–XXL)"}? The sizes and quantities entered for ${draft.length > 1 ? "every colour" : "this piece"} will be cleared.`,
-      )
-    )
-      return;
+  // Switching clears what was entered, so ask first when there is anything to lose.
+  const [pendingSizing, setPendingSizing] = useState<"letters" | "uk" | null>(null);
+  function applySizing(next: "letters" | "uk") {
     const cleared = draft.map((way) => ({ ...way, availableSizes: [], stock: [] }));
     setDraft(cleared);
     onSizing(next, plain(cleared));
+  }
+  function switchSizing(next: "letters" | "uk") {
+    if (next === sizing) return;
+    if (draft.some((way) => way.stock?.length)) setPendingSizing(next);
+    else applySizing(next);
   }
   // A newly added colour is brought into view with its name ready to type, so nobody scrolls for it.
   const [fresh, setFresh] = useState<string | null>(null);
@@ -201,6 +199,19 @@ export function ColourwaysField({
           </button>
         </div>
       </div>
+      {pendingSizing && (
+        <ConfirmModal
+          title={pendingSizing === "uk" ? "Switch to UK sizes?" : "Switch to letter sizes?"}
+          message={`The shop will show ${pendingSizing === "uk" ? "UK sizes 6 to 22" : "sizes S to XXL"} for this piece. The sizes and quantities entered for ${draft.length > 1 ? "every colour" : "this piece"} will be cleared, so you can enter them again.`}
+          confirmLabel="Switch and clear"
+          cancelLabel="Keep current sizes"
+          onConfirm={() => {
+            applySizing(pendingSizing);
+            setPendingSizing(null);
+          }}
+          onCancel={() => setPendingSizing(null)}
+        />
+      )}
       <div ref={list}>
       {draft.map((way, index) => (
         <article className="colourway" key={way.draftKey} data-colour={way.draftKey}>

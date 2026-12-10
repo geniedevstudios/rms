@@ -33,6 +33,13 @@ export function validatePromotions(promotions, media) {
     }
   }
   check(
+    promotions.codeExclusions === undefined ||
+      (Array.isArray(promotions.codeExclusions) && promotions.codeExclusions.length <= 500 &&
+        new Set(promotions.codeExclusions).size === promotions.codeExclusions.length &&
+        promotions.codeExclusions.every((id) => typeof id === "string" && /^[a-z0-9-]{1,96}$/.test(id))),
+    "Choose valid pieces that codes don’t cover.",
+  );
+  check(
     promotions.morePopups === undefined || (Array.isArray(promotions.morePopups) && promotions.morePopups.length <= 9),
     "Keep to 10 pop-ups or fewer.",
   );
@@ -97,22 +104,28 @@ export function quoteCheckout(published, body, now = Date.now(), { personal = nu
   const promoCode = String(body.promoCode || "").trim().toUpperCase();
   const usePersonal = personalCodePattern.test(promoCode);
   if (usePersonal) checkPersonal(personal, String(email || "").trim().toLowerCase(), now);
-  // A personal code replaces the sale percent on sale pieces (never lowering it); it doesn't add to it.
+  // Codes skip the pieces chosen under Promotions → "Pieces codes don't cover". Sales still apply to them.
+  const excluded = new Set(published.promotions?.codeExclusions ?? []);
+  const covered = (item) => !excluded.has(item.productId);
+  // A personal code gives its percent on every covered piece, replacing a smaller sale percent (it doesn't add to it).
   const codePercent = usePersonal ? personal.percent || defaultCodePercent : 0;
+  if (usePersonal) check(items.some(covered), "Your code doesn’t cover the pieces in your bag.");
   let saleCents = 0;
   for (const item of items) {
+    if (usePersonal && covered(item)) item.salePercent = Math.max(item.salePercent || 0, codePercent);
     if (!item.salePercent) { delete item.salePercent; continue; }
-    if (usePersonal) item.salePercent = Math.max(item.salePercent, codePercent);
     saleCents += unitDiscountCents(item.price, item.salePercent) * item.quantity;
   }
-  if (usePersonal) check(saleCents > 0, "Your code applies to the sale pieces. Add one to your bag to use it.");
   let discountCents = saleCents;
   if (promoCode && !usePersonal) {
     const promo = published.promotions?.codes.find(p => p.code === promoCode && p.active);
     check(promo && (!promo.expiresOn || now <= Date.parse(`${promo.expiresOn}T23:59:59.999Z`)), "This promo code is unavailable or has expired.");
     check(subtotalCents >= Math.round(promo.minimumSpend * 100), `This code requires a minimum spend of GH₵ ${promo.minimumSpend.toFixed(2)}.`);
-    const base = subtotalCents - saleCents;
-    discountCents += promo.type === "percentage" ? Math.round(base * promo.value / 100) : Math.round(promo.value * 100);
+    // What the covered pieces cost after any sale.
+    const base = items.filter(covered).reduce((sum, item) =>
+      sum + (Math.round(item.price * 100) - (item.salePercent ? unitDiscountCents(item.price, item.salePercent) : 0)) * item.quantity, 0);
+    check(base > 0, "This code doesn’t cover the pieces in your bag.");
+    discountCents += promo.type === "percentage" ? Math.round(base * promo.value / 100) : Math.min(Math.round(promo.value * 100), base);
   }
   check(discountCents < subtotalCents, "Your order total must be greater than this discount.");
   return { items, subtotal: subtotalCents / 100, saleDiscount: (usePersonal ? 0 : saleCents) / 100, discount: discountCents / 100, total: (subtotalCents - discountCents) / 100, promoCode };

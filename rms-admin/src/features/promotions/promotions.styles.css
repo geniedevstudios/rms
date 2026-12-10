@@ -86,3 +86,8 @@
 .festive-look > p { font-size:12px; line-height:1.7; margin:10px 0 0; }
 .festive-preview { display:inline-flex; align-items:center; gap:4px; margin-top:12px; }
 .badge.amber { background:#f6ead5; color:#7a5414; }
+.promotion-sale-quick { display:flex; flex-wrap:wrap; gap:16px; margin:4px 0 12px; }
+.promotion-exclusions-summary { font-size:12px; line-height:1.7; margin:12px 0; }
+.promotion-exclusions-tools { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:12px; }
+.promotion-exclusions-tools input { flex:1; min-width:200px; max-width:320px; }
+.promotion-exclusions-list { max-height:360px; overflow:auto; overscroll-behavior:contain; }
