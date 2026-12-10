@@ -13,6 +13,7 @@ import { GiftCardsEditor } from "./gift-cards";
 import { FestiveLooks } from "./festive-looks";
 import "./promotions.styles.css";
 
+const pieceNames = (ids: string[], pieces: Product[]) => pieces.filter(p => ids.includes(p.id)).map(p => p.name).join(", ") || "chosen pieces";
 const freshCode = (): PromoCode => ({ code: "", type: "percentage", value: 10, minimumSpend: 0, expiresOn: "", active: true });
 
 export function Promotions() {
@@ -43,6 +44,7 @@ export function Promotions() {
     if (!Number.isFinite(next.value) || next.value <= 0 || next.value > (next.type === "percentage" ? 99 : 1e7) || !Number.isFinite(next.minimumSpend) || next.minimumSpend < 0) {
       setError("Enter a positive discount and a valid minimum spend. Percentage discounts can be up to 99%."); return;
     }
+    if (next.pieces && !next.pieces.length) { setError("Choose at least one piece, or let the code work on every piece."); return; }
     change(s => { s.codes = original ? s.codes.map(c => c.code === original ? next : c) : [...s.codes, next]; });
     setEditing(null);
   }
@@ -67,13 +69,13 @@ export function Promotions() {
     {tab === "discounts" && <>
     <SalesEditor />
     <section className="panel promotion-codes">
-      <div className="promotion-section-heading"><div><h2>Promo codes</h2><p className="muted">{activeCodes ? `${activeCodes} active` : "None active"} · One code per order, on any piece.</p></div>
+      <div className="promotion-section-heading"><div><h2>Promo codes</h2><p className="muted">{activeCodes ? `${activeCodes} active` : "None active"} · One code per order, on every piece or only the ones you choose.</p></div>
         <button className="button" onClick={() => edit()}><Plus size={16} /> Create code</button></div>
       {!settings.codes.length ? <p className="promotion-empty">No codes yet.</p> :
         <div className="promotion-code-list">{[...settings.codes].reverse().map(code => {
           const expired = !!code.expiresOn && code.expiresOn < new Date().toISOString().slice(0, 10);
           return <div className="promotion-code" key={code.code}>
-            <div><strong>{code.code}</strong><p>{code.type === "percentage" ? `${code.value}%` : `GH₵ ${code.value.toFixed(2)}`} off{code.minimumSpend ? ` · Spend GH₵ ${code.minimumSpend.toFixed(2)}` : " · No minimum spend"}</p><small>{code.expiresOn ? `Expires ${code.expiresOn} at the end of the day (Ghana time)` : "No expiry date"}</small></div>
+            <div><strong>{code.code}</strong><p>{code.type === "percentage" ? `${code.value}%` : `GH₵ ${code.value.toFixed(2)}`} off{code.minimumSpend ? ` · Spend GH₵ ${code.minimumSpend.toFixed(2)}` : " · No minimum spend"}</p>{code.pieces?.length ? <p>Only on {pieceNames(code.pieces, [...content.products, ...content.customDesigns])}</p> : null}<small>{code.expiresOn ? `Expires ${code.expiresOn} at the end of the day (Ghana time)` : "No expiry date"}</small></div>
             <span className={`badge ${code.active && !expired ? "green" : ""}`}>{expired ? "Expired" : code.active ? "Active" : "Inactive"}</span>
             <div className="row-actions"><button className="button secondary" onClick={() => edit(code)}>Edit</button><button className="button secondary" onClick={() => change(s => { s.codes.find(c => c.code === code.code)!.active = !code.active; })}>{code.active ? "Deactivate" : "Activate"}</button><button className="icon-button" aria-label={`Delete ${code.code}`} onClick={() => setRemoving(code.code)}><Trash2 size={16} /></button></div>
           </div>;
@@ -92,6 +94,9 @@ export function Promotions() {
       <div className="form-grid"><Field label={editing.type === "percentage" ? "Discount (%)" : "Discount (GH₵)"}><input type="number" min="0.01" max={editing.type === "percentage" ? 99 : 1e7} step="0.01" value={editing.value} onChange={e => setEditing({ ...editing, value: e.target.valueAsNumber })} /></Field>
       <Field label="Minimum spend (GH₵)"><input type="number" min="0" step="0.01" value={editing.minimumSpend} onChange={e => setEditing({ ...editing, minimumSpend: e.target.valueAsNumber })} /></Field></div>
       <Field label="Expiry date" hint="Optional. Valid until the end of this day in Ghana."><input type="date" value={editing.expiresOn} onChange={e => setEditing({ ...editing, expiresOn: e.target.value })} /></Field>
+      <Field label="Works on"><SelectMenu label="Works on" value={editing.pieces ? "chosen" : "all"} options={[{ value: "all", label: "Every piece in the bag" }, { value: "chosen", label: "Only pieces I choose" }]}
+        onChange={value => { const next = { ...editing }; if (value === "chosen") next.pieces = editing.pieces ?? []; else delete next.pieces; setEditing(next); }} /></Field>
+      {editing.pieces && <CodePieces chosen={editing.pieces} onChange={pieces => setEditing({ ...editing, pieces })} />}
       <label className="promotion-toggle"><input type="checkbox" checked={editing.active} onChange={e => setEditing({ ...editing, active: e.target.checked })} /> Active when published</label>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="modal-actions"><button className="button secondary" onClick={() => setEditing(null)}>Cancel</button><button className="button" onClick={saveCode}>Apply to draft</button></div>
@@ -328,3 +333,20 @@ function SalePieces({ sale, onChange }: { sale: Sale; onChange: (pieces: string[
   </div>;
 }
 
+/** Pieces a promo code is limited to: search by name and tick. */
+function CodePieces({ chosen, onChange }: { chosen: string[]; onChange: (ids: string[]) => void }) {
+  const { content } = useContent();
+  const [query, setQuery] = useState("");
+  const pieces = [...content.products, ...content.customDesigns];
+  const words = query.trim().toLowerCase();
+  const shown = words ? pieces.filter(piece => piece.name.toLowerCase().includes(words)) : pieces;
+  return <div className="promotion-code-pieces">
+    <p className="muted">{chosen.length ? `Only on: ${pieceNames(chosen, pieces)}. Other pieces in the bag stay full price.` : "Tick the pieces this code takes money off."}</p>
+    <input type="search" placeholder="Find pieces, for example Jaga" value={query} onChange={e => setQuery(e.target.value)} aria-label="Find pieces" />
+    <div className="product-checklist">{shown.map(piece => <label key={piece.id}>
+      <input type="checkbox" checked={chosen.includes(piece.id)} onChange={e => onChange(e.target.checked ? [...chosen, piece.id] : chosen.filter(id => id !== piece.id))} />
+      <Thumb src={piece.image} />
+      <span>{piece.name}<small>{content.products.includes(piece) ? "Ready to wear" : "Made to order"}</small></span>
+    </label>)}{!shown.length && <p className="muted">No pieces match.</p>}</div>
+  </div>;
+}

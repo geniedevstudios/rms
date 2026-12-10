@@ -15,6 +15,9 @@ export function validatePromotions(promotions, media) {
     check(code && /^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(code.code) && !codes.has(code.code), "Use unique promo codes of 3–32 letters, numbers, hyphens or underscores.");
     codes.add(code.code);
     check(["percentage", "fixed"].includes(code.type) && Number.isFinite(code.value) && code.value > 0 && code.value <= (code.type === "percentage" ? 99 : 1e7), "Enter a discount greater than zero (percentage discounts are limited to 99%).");
+    check(code.pieces === undefined || (Array.isArray(code.pieces) && code.pieces.length >= 1 && code.pieces.length <= 200 &&
+      new Set(code.pieces).size === code.pieces.length && code.pieces.every((id) => typeof id === "string" && /^[a-z0-9-]{1,96}$/.test(id))),
+      `Choose valid pieces for ${code.code}.`);
     check(Number.isFinite(code.minimumSpend) && code.minimumSpend >= 0 && code.minimumSpend <= 1e7 && typeof code.active === "boolean", "Enter a valid minimum spend and promo status.");
     check(code.expiresOn === "" || (typeof code.expiresOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(code.expiresOn) && Number.isFinite(Date.parse(code.expiresOn)) && new Date(code.expiresOn).toISOString().startsWith(code.expiresOn)), "Choose a valid expiry date.");
   }
@@ -111,8 +114,18 @@ export function quoteCheckout(published, body, now = Date.now(), { personal = nu
     const promo = published.promotions?.codes.find(p => p.code === promoCode && p.active);
     check(promo && (!promo.expiresOn || now <= Date.parse(`${promo.expiresOn}T23:59:59.999Z`)), "This promo code is unavailable or has expired.");
     check(subtotalCents >= Math.round(promo.minimumSpend * 100), `This code requires a minimum spend of GH₵ ${promo.minimumSpend.toFixed(2)}.`);
-    const base = subtotalCents - saleCents;
-    discountCents += promo.type === "percentage" ? Math.round(base * promo.value / 100) : Math.round(promo.value * 100);
+    // A code limited to some pieces discounts only those pieces (after any sale on them).
+    const limited = Array.isArray(promo.pieces) && promo.pieces.length > 0;
+    const base = limited
+      ? items.filter(item => promo.pieces.includes(item.productId)).reduce((sum, item) =>
+        sum + (Math.round(item.price * 100) - (item.salePercent ? unitDiscountCents(item.price, item.salePercent) : 0)) * item.quantity, 0)
+      : subtotalCents - saleCents;
+    if (limited) {
+      const names = [...published.products, ...published.customDesigns].filter(p => promo.pieces.includes(p.id)).map(p => p.name);
+      check(base > 0, `This code is for ${names.length ? names.join(", ") : "selected pieces"} only. Add ${names.length === 1 ? "it" : "one"} to your bag to use it.`);
+    }
+    const off = promo.type === "percentage" ? Math.round(base * promo.value / 100) : Math.round(promo.value * 100);
+    discountCents += limited ? Math.min(off, base) : off;
   }
   check(discountCents < subtotalCents, "Your order total must be greater than this discount.");
   return { items, subtotal: subtotalCents / 100, saleDiscount: (usePersonal ? 0 : saleCents) / 100, discount: discountCents / 100, total: (subtotalCents - discountCents) / 100, promoCode };

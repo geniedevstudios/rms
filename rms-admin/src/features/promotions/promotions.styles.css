@@ -87,3 +87,5 @@
 .festive-preview { display:inline-flex; align-items:center; gap:4px; margin-top:12px; }
 .badge.amber { background:#f6ead5; color:#7a5414; }
 .promotion-sale-quick { display:flex; flex-wrap:wrap; gap:16px; margin:4px 0 12px; }
+.promotion-code-pieces { display:grid; gap:10px; margin:4px 0 14px; }
+.promotion-code-pieces .product-checklist { max-height:260px; overflow:auto; overscroll-behavior:contain; }

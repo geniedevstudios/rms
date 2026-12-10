@@ -92,6 +92,8 @@ export type PromoCode = {
   minimumSpend: number;
   expiresOn: string;
   active: boolean;
+  /** Piece ids the code is limited to; absent means every piece in the bag. */
+  pieces?: string[];
 };
 export type PromotionAdvert = {
   enabled: boolean;
