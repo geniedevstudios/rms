@@ -288,7 +288,8 @@ export function Catalog({
               <th>Piece</th>
               <th>Category</th>
               <th>Price · GHS</th>
-              <th>{custom ? "Lead time" : "Colour"}</th>
+              <th>Colour</th>
+              {custom && <th>Lead time</th>}
               <th>Status</th>
               <th />
             </tr>
@@ -311,10 +312,7 @@ export function Catalog({
                     minimumFractionDigits: 2,
                   })}
                 </td>
-                <td data-label={custom ? "Lead time" : "Colour"}>
-                  {custom ? (
-                    `${p.leadDays} days`
-                  ) : (
+                <td data-label="Colour">
                     <span className="colour-label">
                       {(p.colourways?.length ? p.colourways : [{ color: p.color, swatch: p.swatch, image: p.image }])
                         .filter((way) => way.color.trim())
@@ -332,8 +330,8 @@ export function Catalog({
                         <span className="muted">No colour</span>
                       )}
                     </span>
-                  )}
                 </td>
+                {custom && <td data-label="Lead time">{p.leadDays} days</td>}
                 <td data-label="Status">
                   <span
                     className={`badge ${p.status === "active" ? "green" : ""}`}

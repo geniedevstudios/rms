@@ -28,17 +28,9 @@ export function CustomDesignCard({ design }: { design: CustomDesign }) {
       <div className="product-details">
         <div>
           <Link to={to}>{design.name}</Link>
-          {colour && <span>{colour.name}</span>}
         </div>
         <p>{money(design.price)}</p>
       </div>
-      {colour?.swatch && (
-        <div
-          className="product-swatch"
-          style={{ backgroundColor: colour.swatch }}
-          title={colour.name}
-        />
-      )}
     </article>
   );
 }
