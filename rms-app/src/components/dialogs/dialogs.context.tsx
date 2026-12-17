@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useRoute } from "../../routing/use-route";
 import type { Dialog } from "./dialogs.types";
+import { go } from "../../routing/navigation";
 
 type CloseHandler = (hash?: string) => void;
 type DialogContextValue = {
@@ -40,7 +41,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   }, [route]);
   const dismissDialog = (hash?: string) => {
     setDialog(null);
-    if (hash && window.location.hash !== hash) window.location.hash = hash;
+    if (hash) go(hash);
   };
   const closeDialog = (hash?: string) => {
     const handler = closeHandlers.current.at(-1);

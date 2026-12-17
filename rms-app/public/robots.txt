@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /checkout
+Disallow: /orders
+Disallow: /confirmation/
+Disallow: /account
+Disallow: /saved
+Disallow: /api/
+Disallow: /share/
+
+Sitemap: https://rivermindstyle.com/sitemap.xml

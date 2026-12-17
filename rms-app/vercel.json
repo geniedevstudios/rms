@@ -2,8 +2,21 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/cms/:path*", "destination": "/api/proxy?forward=/api/cms/:path*" },
-    { "source": "/share/:type/:id", "destination": "/api/share?type=:type&id=:id" },
-    { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/api/cms/:path*",
+      "destination": "/api/proxy?forward=/api/cms/:path*"
+    },
+    {
+      "source": "/share/:type/:id",
+      "destination": "/api/share?type=:type&id=:id"
+    },
+    {
+      "source": "/((?!api/|assets/).*)",
+      "destination": "/index.html"
+    }
   ]
 }

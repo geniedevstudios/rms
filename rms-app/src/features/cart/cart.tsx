@@ -84,7 +84,7 @@ export function Cart() {
       icon={<ShoppingBag />}
       title="Room for something special."
       text="Your bag is waiting for a piece that feels like you."
-      action={() => closeDialog("#/shop")}
+      action={() => closeDialog("/shop")}
     />
   );
 }

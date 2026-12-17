@@ -12,7 +12,7 @@ export function ProblemScreen({ full = false }: { full?: boolean }) {
         <button type="button" className="button dark" onClick={() => window.location.reload()}>
           Refresh the page
         </button>
-        <a className="text-link" href="#/" onClick={() => { if (full) setTimeout(() => window.location.reload()); }}>
+        <a className="text-link" href="/" onClick={() => { if (full) setTimeout(() => window.location.reload()); }}>
           Return home
         </a>
       </div>

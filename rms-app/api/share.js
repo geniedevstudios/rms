@@ -1,7 +1,7 @@
 // Share links such as /share/product/<id> and /share/custom/<id>.
 //
-// The storefront routes with a "#", and link previews (WhatsApp, iMessage, Instagram,
-// Facebook, X, Slack) never see anything after it. This page gives them the product's
+// Link previews (WhatsApp, iMessage, Instagram, Facebook, X, Slack) don't run the
+// shop's JavaScript, so they can't see a piece's details. This page gives them the product's
 // photo, name and price to read, then sends real visitors on to the product in the shop.
 
 const kinds = { product: "products", custom: "customDesigns" };
@@ -71,7 +71,7 @@ export default async function handler(req, res) {
   }
 
   // Where visitors land. Unknown or unpublished pieces go to the shop.
-  const target = piece ? `/#/${kind}/${encodeURIComponent(piece.id)}` : "/#/shop";
+  const target = piece ? `/${kind}/${encodeURIComponent(piece.id)}` : "/shop";
   const title = piece ? `${piece.name} | RIVERMINDSTYLE` : "RIVERMINDSTYLE";
   const price = piece && Number.isFinite(Number(piece.price)) ? `GH₵${Number(piece.price).toLocaleString("en-US")}` : "";
   const description = piece

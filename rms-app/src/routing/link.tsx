@@ -1,4 +1,5 @@
 import { type MouseEvent, type ReactNode } from "react";
+import { currentRoute, go } from "./navigation";
 export function Link({
   to,
   children,
@@ -22,16 +23,15 @@ export function Link({
       return;
     }
     event.preventDefault();
-    const next = `#${to}`;
-    if (window.location.hash === next) {
+    if (currentRoute() === to) {
       window.scrollTo({ top: 0, behavior: "auto" });
       document.getElementById("main-content")?.focus({ preventScroll: true });
       return;
     }
-    window.location.hash = to;
+    go(to);
   };
   return (
-    <a href={`#${to}`} className={className} {...rest} onClick={open}>
+    <a href={to} className={className} {...rest} onClick={open}>
       {children}
     </a>
   );

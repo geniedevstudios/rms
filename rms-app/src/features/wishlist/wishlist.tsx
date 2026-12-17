@@ -30,7 +30,7 @@ export function Wishlist() {
       icon={<Heart />}
       title="Keep what speaks to you."
       text="Tap the heart on a piece to save it here for another moment."
-      action={() => closeDialog("#/shop")}
+      action={() => closeDialog("/shop")}
     />
   );
 }

@@ -152,10 +152,10 @@ export function notificationMessage(
   const link = admin
     ? `${config.adminUrl.replace(/\/$/, "")}/#/${kind === "consultation" ? "consultations" : kind === "order" || orderStepMail(kind) ? "orders" : "overview"}`
     : kind === "order" || orderStepMail(kind)
-      ? `${base}/#/orders`
+      ? `${base}/orders`
       : consultationMail(kind)
-        ? `${base}/#/custom`
-        : `${base}/#/checkout?recovery=${encodeURIComponent(record.token)}`;
+        ? `${base}/custom`
+        : `${base}/checkout?recovery=${encodeURIComponent(record.token)}`;
   const cta = admin
     ? "OPEN THE STUDIO"
     : kind === "order" || orderStepMail(kind)
@@ -165,7 +165,7 @@ export function notificationMessage(
         : "RETURN TO YOUR BAG";
   const optout =
     !admin && kind === "abandoned"
-      ? `${base}/#/checkout?stopReminder=${encodeURIComponent(record.token)}`
+      ? `${base}/checkout?stopReminder=${encodeURIComponent(record.token)}`
       : "";
   const lines = [
     admin
@@ -320,7 +320,7 @@ function giftCardMessage(kind, record, audience, config) {
     if (record.message) lines.push(`${record.forSelf ? "Message" : `A note from ${from}`}: ${record.message}`);
     lines.push(`Gift card: ${money(record.amount)}`, `Code: ${record.code}`, how);
     cta = "DISCOVER THE COLLECTION";
-    link = `${base}/#/shop`;
+    link = `${base}/shop`;
   } else {
     subject = admin ? `RIVERMINDSTYLE · Gift card bought · ${money(record.amount)}` : "RIVERMINDSTYLE · Your gift card order";
     eyebrow = admin ? "A GIFT CARD" : "YOUR RMS GIFT CARD";

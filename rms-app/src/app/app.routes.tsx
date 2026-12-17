@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { showRouteIntro } from "../intro";
 import { ArrowRight } from "lucide-react";
 import { useRoute } from "../routing/use-route";
+import { servicePages, setPageMeta } from "../routing/page-meta";
 import { Link } from "../routing/link";
-import { customPath, piecePath, productPath } from "../routing/navigation";
+import { customPath, go, piecePath, productPath } from "../routing/navigation";
 import { siteContent } from "../content/content";
 import { collections, collectionTitle } from "../data/collections";
 import { products } from "../data/products";
@@ -84,9 +85,27 @@ export function AppRoutes() {
         ? "Order Confirmation"
         : "Page Not Found");
 
+  const category = pathname === "/shop" ? params.get("category") : null;
+  const service = servicePages.get(pathname);
+  const piece = product || customDesign;
+  const meta = category
+    ? {
+        title: `${category} for Women in Ghana | RIVERMINDSTYLE`,
+        description: `Shop RIVERMINDSTYLE ${category.toLowerCase()}, designed in Accra, Ghana. Delivery across Ghana and worldwide shipping.`,
+      }
+    : service ??
+      (piece
+        ? {
+            title: `${piece.name}${customDesign ? " · Made to Order" : ""} | RIVERMINDSTYLE`,
+            description: piece.description,
+          }
+        : story
+          ? { title: `${story.title} | RIVERMINDSTYLE`, description: story.excerpt }
+          : { title: `${pageTitle} | RIVERMINDSTYLE`, description: undefined as string | undefined });
+  const canonical = category ? `/shop?category=${encodeURIComponent(category)}` : pathname;
   useEffect(() => {
-    document.title = `${pageTitle} | RIVERMINDSTYLE`;
-  }, [pageTitle]);
+    setPageMeta({ ...meta, path: canonical });
+  }, [meta.title, meta.description, canonical]);
 
   // A renamed piece keeps its old link: send visitors on to the new one.
   const movedTo =
@@ -104,7 +123,7 @@ export function AppRoutes() {
         })()
       : undefined;
   useEffect(() => {
-    if (movedTo) window.location.replace(`#${movedTo}`);
+    if (movedTo) go(movedTo, { replace: true });
   }, [movedTo]);
 
   if (pathname === "/") return <Home />;

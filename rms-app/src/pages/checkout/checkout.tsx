@@ -74,7 +74,7 @@ export function Checkout() {
     fill("family-name", customer.familyName);
   }, [customer, bag.length > 0]);
   useEffect(() => {
-    const query = new URLSearchParams(location.hash.split("?")[1] || "");
+    const query = new URLSearchParams(location.search);
     const token = query.get("recovery");
     const stop = query.get("stopReminder");
     if (!token && !stop) return;
@@ -97,7 +97,7 @@ export function Checkout() {
         history.replaceState(
           null,
           "",
-          location.pathname + location.search + "#/checkout",
+          "/checkout",
         );
       })
       .catch((reason) => {
@@ -107,9 +107,7 @@ export function Checkout() {
       cancelled = true;
     };
   }, []);
-  const stopReminder = new URLSearchParams(
-    location.hash.split("?")[1] || "",
-  ).get("stopReminder");
+  const stopReminder = new URLSearchParams(location.search).get("stopReminder");
   if (stopReminder)
     return (
       <section className="empty-page">

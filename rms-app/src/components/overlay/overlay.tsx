@@ -2,6 +2,7 @@ import "./overlay.styles.css";
 import { type ReactNode, useRef, useEffect, useState, useId } from "react";
 import { X } from "lucide-react";
 import { useDialogs } from "../dialogs/dialogs.context";
+import { go } from "../../routing/navigation";
 export function Overlay({
   title,
   children,
@@ -39,7 +40,7 @@ export function Overlay({
     closing.current = false;
     const hash = pendingHash.current || undefined;
     closeRef.current(hash);
-    if (hash && window.location.hash !== hash) window.location.hash = hash;
+    if (hash) go(hash);
   };
   const requestClose = (hash?: string) => {
     if (closing.current) return;
@@ -49,9 +50,7 @@ export function Overlay({
       matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       closeRef.current(destination);
-      if (destination && window.location.hash !== destination) {
-        window.location.hash = destination;
-      }
+      if (destination) go(destination);
       return;
     }
     closing.current = true;
@@ -108,7 +107,7 @@ export function Overlay({
       className={`overlay ${wide ? "overlay-wide" : ""} ${popup ? "overlay-popup" : ""} ${menu ? "overlay-menu" : ""} ${sheet ? "overlay-sheet" : ""} ${leaving ? "is-closing" : ""}`}
       inert={covered}
       onClick={(e) => {
-        const link = (e.target as HTMLElement).closest("a[href^='#/']");
+        const link = (e.target as HTMLElement).closest("a[href^='/']");
         if (!link) return;
         const hash = link.getAttribute("href");
         if ((menu || sheet) && hash) {

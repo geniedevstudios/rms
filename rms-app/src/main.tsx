@@ -10,6 +10,9 @@ import "@fontsource/playfair-display/400-italic.css";
 import "./styles/global.css";
 import { ProblemBoundary, ProblemScreen } from "./components/problem/problem";
 import { revealIntro, watchIntro } from "./intro";
+import { upgradeHashLink } from "./routing/navigation";
+
+upgradeHashLink();
 
 watchIntro();
 
